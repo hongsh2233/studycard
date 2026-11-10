@@ -20,3 +20,13 @@
 | [docs/04-lockscreen-poc.md](docs/04-lockscreen-poc.md) | 잠금화면 카드 시제품 계획과 대안 |
 
 원본 제안서: 구글 드라이브 `하성윤` 폴더 (「영단어 학습 앱 개발 제안서」 원안·수정본, 「학년별·단계별 교육 콘텐츠 확장안」).
+
+## 운영 배포 (VPS, 교회 사이트와 같은 사양)
+
+PostgreSQL 16 · Redis 7 · Caddy(HTTPS 자동) · 이미지는 GitHub Actions가 ghcr.io(비공개)에 빌드 → 서버는 pull만.
+
+1. 서버(Ubuntu, Docker, 2GB 스왑)에 저장소 clone
+2. 루트 `.env`(`.env.production.example`), `backend/.env`(`backend/.env.production.example`) 작성 — `APP_KEY`는 `php artisan key:generate --show`
+3. 도메인 DNS A레코드 → 서버 IP
+4. 저장소 Secrets: `VPS_HOST`, `VPS_USERNAME`, `VPS_SSH_KEY`, `VPS_DEPLOY_PATH`, `SITE_DOMAIN`
+5. Actions → **Deploy to VPS** 실행 → 서버에서 `docker compose -f docker-compose.prod.yml exec backend php artisan admin:create 이메일 이름`

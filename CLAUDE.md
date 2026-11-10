@@ -6,7 +6,7 @@
 
 **백오피스 착수 (2026-11-10, 대표님 지시).** 라라벨 API(`backend/`) + Next.js 관리자(`frontend/`)를 **교회 사이트(ncpcog)와 같은
 구조**로 만든다 — 나중에 교회 + studycard 공통 부분이 **ExaCore** 솔루션이 된다. 사용자 앱(FE)은 대표님이 정한 뒤 시작.
-호스팅은 미정이라 관리자 화면은 Node 서버/정적 빌드(일반 PHP 호스팅) 둘 다 되게 둔다. 고객 답을 받으면 `docs/02-decisions.md`부터 갱신한다.
+운영은 **VPS + HTTPS + PostgreSQL, 교회와 같은 사양**(2026-11-10 대표님 확정) — `docker-compose.prod.yml`·`Caddyfile`·`.github/workflows/deploy.yml`(서버 준비 전까지 수동 실행만). 고객 답을 받으면 `docs/02-decisions.md`부터 갱신한다.
 
 ## 제품 한 줄
 
@@ -30,5 +30,6 @@
 
 ## 규칙
 
+- 업무·배포 글은 작업게시판(jia-board) **메가버영단어** 카테고리.
 - 하이파이브 업무 **HF-000077** ([studycard] 영단어 학습 앱 기획). 커밋 메시지는 `[HF-000077] …`로 시작, 무엇을 왜 바꿨는지 한국어로.
 - 비밀값(키·토큰)은 커밋하지 않는다.

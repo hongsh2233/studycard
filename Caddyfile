@@ -1,0 +1,64 @@
+# 교회(ncpcog) Caddyfile과 같은 구성 — 도메인은 서버 .env의 SITE_DOMAIN(Let's Encrypt HTTPS 자동 발급).
+# Cloudflare 프록시를 켜면 교회처럼 trusted_proxies(Cloudflare 대역)·client_ip_headers를 추가할 것.
+{
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 120s
+			write 30s
+			idle 120s
+		}
+	}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=86400"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+		-X-Powered-By
+	}
+}
+
+(guard) {
+	@scanner {
+		not path /.well-known/*
+		path *.php *.asp *.aspx *.jsp *.cgi /wp-* /wordpress* /xmlrpc.php /.env* /.git* /.svn* /.aws* /.ssh* /.DS_Store /phpmyadmin* /pma* /cgi-bin/* /vendor/* /server-status* /actuator*
+	}
+	handle @scanner {
+		respond 404
+	}
+}
+
+{$SITE_DOMAIN} {
+	log {
+		output stdout
+		format json
+	}
+	import guard
+	import common
+
+	handle /api/* {
+		request_body {
+			max_size 60MB
+		}
+		reverse_proxy backend:8000
+	}
+
+	# 그림·음성 업로드 파일 — 백엔드와 같은 볼륨을 Caddy가 직접 서빙(스크립트 파일은 차단)
+	handle_path /storage/* {
+		@script path *.php *.phtml *.phar *.html *.htm *.svg
+		respond @script 404
+		header Cache-Control "public, max-age=2592000"
+		root * /srv/storage
+		file_server
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

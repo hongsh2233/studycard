@@ -1,0 +1,114 @@
+# 운영(VPS) 배포 — 교회(ncpcog) docker-compose.prod.yml과 같은 사양(PostgreSQL 16 · Redis 7 · Caddy HTTPS).
+# 실행: docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d
+# 이미지는 GitHub Actions가 ghcr.io에 빌드해 둔다(.github/workflows/deploy.yml) — VPS에서는 빌드하지 않음.
+#
+# 사전 준비(서버):
+#   - backend/.env  (backend/.env.production.example 복사 후 APP_KEY·DB_PASSWORD 등 채움)
+#   - .env          (이 파일 옆, .env.production.example 참고: SITE_DOMAIN, DB_*)
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-studycard}
+      POSTGRES_USER: ${DB_USERNAME:-studycard}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 환경변수를 반드시 지정하세요}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+
+  redis:
+    image: redis:7
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+
+  backend:
+    image: ghcr.io/hongsh2233/studycard-backend:latest
+    restart: always
+    env_file:
+      - ./backend/.env
+    volumes:
+      - backend_storage:/var/www/html/storage/app/public
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging: *default-logging
+
+  # 예약 작업용(교회와 같음) — 1분마다 schedule:run
+  scheduler:
+    image: ghcr.io/hongsh2233/studycard-backend:latest
+    restart: always
+    command: php artisan schedule:work
+    env_file:
+      - ./backend/.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging: *default-logging
+
+  queue-worker:
+    image: ghcr.io/hongsh2233/studycard-backend:latest
+    restart: always
+    command: php artisan queue:work --tries=1 --timeout=600 --memory=256 --max-time=3600
+    env_file:
+      - ./backend/.env
+    volumes:
+      - backend_storage:/var/www/html/storage/app/public
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging: *default-logging
+
+  frontend:
+    image: ghcr.io/hongsh2233/studycard-frontend:latest
+    restart: always
+    depends_on:
+      - backend
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - "SITE_DOMAIN=${SITE_DOMAIN:?SITE_DOMAIN 환경변수를 반드시 지정하세요 - 예 admin.example.com}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - backend_storage:/srv/storage:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+    logging: *default-logging
+
+volumes:
+  pgdata:
+  backend_storage:
+  caddy_data:
+  caddy_config:

@@ -8,7 +8,19 @@ use App\Http\Controllers\Api\Admin\ExampleController;
 use App\Http\Controllers\Api\Admin\MemberController;
 use App\Http\Controllers\Api\Admin\TermController;
 use App\Http\Controllers\Api\Admin\TermImportController;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+
+// 헬스체크 — 배포 후 확인용(교회와 같이 DB까지 점검)
+Route::get('/health', function () {
+    try {
+        DB::select('select 1');
+    } catch (\Throwable) {
+        return response()->json(['status' => 'error', 'db' => false], 503);
+    }
+
+    return response()->json(['status' => 'ok']);
+});
 
 // 관리자(BO) API — 교회(ncpcog)와 같은 구조: admin_token HttpOnly 쿠키 → Bearer → Sanctum, 쿠키 인증 쓰기는 같은 출처만.
 // 앱(FE) 사용자 API는 FE가 정해지면 /api/v1 아래에 붙인다.
