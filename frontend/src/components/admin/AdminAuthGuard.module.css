@@ -1,0 +1,4 @@
+.layout { display: flex; min-height: 100vh; background: #f9fafb; }
+.main { flex: 1 1 0%; min-width: 0; padding: 2rem; }
+.loading { padding: 2rem; color: #9ca3af; font-size: 0.875rem; }
+@media (max-width: 760px) { .layout { flex-direction: column; } .main { padding: 1rem; } }
