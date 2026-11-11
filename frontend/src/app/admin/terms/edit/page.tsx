@@ -3,7 +3,9 @@
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { adminApi, firstError, LANGUAGES, type TermDetail } from '@/lib/adminApi'
+import { adminApi, CEFR, firstError, LANGUAGES, TERM_STATUSES, type TermDetail } from '@/lib/adminApi'
+import { useAdminUser } from '@/components/admin/AdminAuthGuard'
+import { canWrite } from '@/lib/permissions'
 import s from '@/styles/admin.module.css'
 
 type ExampleDraft = { id: number | null; text: string; translation: string; status?: 'draft' | 'reviewed' }
@@ -15,7 +17,8 @@ function TermEditor() {
   const router = useRouter()
   const id = Number(useSearchParams().get('id')) || null
   const [loaded, setLoaded] = useState(!id)
-  const [form, setForm] = useState({ language: 'en', text: '', reading: '', part_of_speech: '', level: '', is_active: true, mnemonic: '', image_license: '' })
+  const writable = canWrite(useAdminUser(), 'content')
+  const [form, setForm] = useState({ language: 'en', text: '', reading: '', part_of_speech: '', level: '', category: '', definition: '', status: 'draft', mnemonic: '', image_license: '', audio_accent: 'us' })
   const [meanings, setMeanings] = useState<string[]>(['', '', ''])
   const [examples, setExamples] = useState<ExampleDraft[]>([blankExample()])
   const [term, setTerm] = useState<TermDetail | null>(null)
@@ -29,7 +32,7 @@ function TermEditor() {
 
   function apply(t: TermDetail) {
     setTerm(t)
-    setForm({ language: t.language, text: t.text, reading: t.reading ?? '', part_of_speech: t.part_of_speech ?? '', level: t.level ?? '', is_active: t.is_active, mnemonic: t.mnemonic ?? '', image_license: '' })
+    setForm({ language: t.language, text: t.text, reading: t.reading ?? '', part_of_speech: t.part_of_speech ?? '', level: t.level ?? '', category: t.category ?? '', definition: t.definition ?? '', status: t.status, mnemonic: t.mnemonic ?? '', image_license: '', audio_accent: 'us' })
     setMeanings([...t.meanings, ''])
     setExamples([...t.examples.map((e) => ({ id: e.id, text: e.text, translation: e.translation ?? '', status: e.review_status })), blankExample()])
     setImage(null)
@@ -53,7 +56,7 @@ function TermEditor() {
     setError('')
     setMessage('')
     const fd = new FormData()
-    Object.entries(form).forEach(([k, v]) => fd.append(k, typeof v === 'boolean' ? (v ? '1' : '0') : v))
+    Object.entries(form).forEach(([k, v]) => fd.append(k, v))
     meanings.forEach((m) => fd.append('meanings[]', m))
     examples.forEach((ex, i) => {
       if (ex.id) fd.append(`examples[${i}][id]`, String(ex.id))
@@ -80,7 +83,7 @@ function TermEditor() {
   }
 
   if (!loaded) return <p className={s.muted}>불러오는 중...</p>
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value })
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value })
 
   return (
     <form onSubmit={save}>
@@ -99,9 +102,16 @@ function TermEditor() {
           <div className={s.field}><label className={s.label} htmlFor="text">단어</label><input id="text" className={s.input} value={form.text} onChange={set('text')} required maxLength={120} /></div>
           <div className={s.field}><label className={s.label} htmlFor="reading">발음</label><input id="reading" className={s.input} value={form.reading} onChange={set('reading')} placeholder="/ˈæp.əl/ · りんご · píngguǒ" /></div>
           <div className={s.field}><label className={s.label} htmlFor="pos">품사</label><input id="pos" className={s.input} value={form.part_of_speech} onChange={set('part_of_speech')} placeholder="noun" /></div>
-          <div className={s.field}><label className={s.label} htmlFor="level">등급</label><input id="level" className={s.input} value={form.level} onChange={set('level')} placeholder="초3 · JLPT N5 · HSK 1" /></div>
+          <div className={s.field}><label className={s.label} htmlFor="level">레벨(CEFR)</label>
+            <input id="level" className={s.input} value={form.level} onChange={set('level')} list="cefr" placeholder="A1~C2 · JLPT N5 · HSK 1" />
+            <datalist id="cefr">{CEFR.map((c) => <option key={c} value={c} />)}</datalist></div>
+          <div className={s.field}><label className={s.label} htmlFor="category">카테고리</label><input id="category" className={s.input} value={form.category} onChange={set('category')} placeholder="생활 · 여행 · 기초" maxLength={40} /></div>
+          <div className={s.field}><label className={s.label} htmlFor="status">상태</label>
+            <select id="status" className={s.input} value={form.status} onChange={set('status')}>{Object.entries(TERM_STATUSES).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></div>
         </div>
-        <label className={s.check}><input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /> 앱에 보이기</label>
+        <div className={s.field}><label className={s.label} htmlFor="definition">영영 정의</label>
+          <textarea id="definition" className={s.input} rows={2} value={form.definition} onChange={set('definition')} placeholder="to leave something completely" /></div>
+        {term && <p className={s.muted}>등록 경로: {({ self: '직접 입력', csv: 'CSV', ai: 'AI 생성', mcp: 'GPT(MCP)' } as Record<string, string>)[term.source] ?? term.source}</p>}
       </section>
 
       <section className={s.card}>
@@ -156,6 +166,7 @@ function TermEditor() {
         </div>
         {term?.audios.map((a) => (
           <div key={a.id} className={s.actions} style={{ marginBottom: '0.5rem' }}>
+            <span className={s.pill}>{a.accent === 'uk' ? '영국' : a.accent === 'us' ? '미국' : '-'}</span>
             <audio controls src={a.url} />
             <label className={s.check}><input type="checkbox" checked={deleteAudios.includes(a.id)}
               onChange={(e) => setDeleteAudios(e.target.checked ? [...deleteAudios, a.id] : deleteAudios.filter((v) => v !== a.id))} /> 지우기</label>
@@ -163,15 +174,20 @@ function TermEditor() {
         ))}
         <div className={s.field}>
           <label className={s.label} htmlFor="audio">발음 음성 올리기</label>
-          <input id="audio" type="file" accept="audio/*" onChange={(e) => setAudio(e.target.files?.[0] ?? null)} />
+          <div className={s.actions}>
+            <select className={s.inputAuto} value={form.audio_accent} onChange={set('audio_accent')} aria-label="발음 구분"><option value="us">미국 발음</option><option value="uk">영국 발음</option></select>
+            <input id="audio" type="file" accept="audio/*" onChange={(e) => setAudio(e.target.files?.[0] ?? null)} />
+          </div>
           <p className={s.muted}>미리 만든 음성 파일(mp3·m4a 등)을 올립니다. 앱에서 매번 음성을 만들지 않습니다.</p>
         </div>
       </section>
 
-      <div className={s.actions}>
-        <button className={s.btn} disabled={saving}>{saving ? '저장 중...' : '저장'}</button>
-        {id && <button type="button" className={s.btnDanger} onClick={remove}>단어 지우기</button>}
-      </div>
+      {writable && (
+        <div className={s.actions}>
+          <button className={s.btn} disabled={saving}>{saving ? '저장 중...' : '저장'}</button>
+          {id && <button type="button" className={s.btnDanger} onClick={remove}>단어 지우기</button>}
+        </div>
+      )}
     </form>
   )
 }

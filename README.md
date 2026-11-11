@@ -7,8 +7,8 @@
 
 | 폴더 | 내용 |
 |---|---|
-| [backend/](backend/README.md) | Laravel 13 API — 단어·뜻·예문·소리 연상·그림·음성·단어장, 관리자 인증·권한(교회와 같은 구조) |
-| [frontend/](frontend/README.md) | Next.js 14 관리자 화면 — 대시보드·단어·CSV 가져오기·예문 검수·단어장·회원·관리자 계정 |
+| [backend/](backend/README.md) | Laravel 13 API — 과정·세트·단어(영영·CEFR·발음), 검수 상태, 관리자 역할 4종·감사로그, 회원 가입·통계 API, GPT 연동 MCP |
+| [frontend/](frontend/README.md) | Next.js 14 관리자 화면 — 대시보드·단어(일괄 승인)·예문 검수·과정·세트·CSV·회원(상세·정지)·통계·감사로그·관리자 계정 |
 
 ## 문서
 
@@ -18,6 +18,9 @@
 | [docs/02-decisions.md](docs/02-decisions.md) | 고객에게 받을 답 · 우리가 정한 것 · 아직 열린 것 |
 | [docs/03-data-model.md](docs/03-data-model.md) | 다국어(영·일·중) 공용 데이터 구조 초안 |
 | [docs/04-lockscreen-poc.md](docs/04-lockscreen-poc.md) | 잠금화면 카드 시제품 계획과 대안 |
+| [docs/05-gpt-mcp.md](docs/05-gpt-mcp.md) | GPT 연동 MCP — 연결 방법과 도구 |
+
+설계 기준: 「영단어 스터디 카드 — 서비스 기획 및 설계 제안서」(HF-000078, 구글 드라이브 `영단어_스터디카드_설계초안`).
 
 원본 제안서: 구글 드라이브 `하성윤` 폴더 (「영단어 학습 앱 개발 제안서」 원안·수정본, 「학년별·단계별 교육 콘텐츠 확장안」).
 
