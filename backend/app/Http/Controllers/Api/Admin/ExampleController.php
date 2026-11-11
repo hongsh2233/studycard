@@ -25,6 +25,7 @@ class ExampleController extends Controller
     public function approve(Request $request, Example $example): JsonResponse
     {
         $example->update(['review_status' => 'reviewed', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now()]);
+        \App\Support\Audit::log('example.approved', $example, null, ['text' => $example->text]);
 
         return response()->json(['message' => '검수 완료로 바꿨습니다.']);
     }

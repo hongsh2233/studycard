@@ -28,7 +28,7 @@ class AuthController extends Controller
         }
 
         if (! $user->isAdmin()) {
-            return response()->json(['message' => '관리자 계정이 아닙니다.'], 403);
+            return response()->json(['message' => $user->status !== 'active' && array_key_exists($user->role, User::ADMIN_ROLES) ? '사용이 정지된 관리자 계정입니다.' : '관리자 계정이 아닙니다.'], 403);
         }
 
         $user->forceFill(['last_login_at' => now()])->save();
@@ -68,6 +68,6 @@ class AuthController extends Controller
 
     public static function present(User $user): array
     {
-        return $user->only(['id', 'name', 'email', 'role', 'allowed_menus', 'last_login_at', 'created_at']);
+        return $user->only(['id', 'name', 'nickname', 'email', 'role', 'status', 'last_login_at', 'created_at']) + ['permissions' => $user->permissionMap()];
     }
 }

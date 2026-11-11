@@ -8,5 +8,5 @@ class Audio extends Model
 {
     protected $table = 'audios';
 
-    protected $fillable = ['term_id', 'example_id', 'language', 'voice', 'path'];
+    protected $fillable = ['term_id', 'example_id', 'language', 'accent', 'voice', 'path'];
 }

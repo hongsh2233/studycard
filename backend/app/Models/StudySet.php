@@ -3,15 +3,17 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-class Deck extends Model
+class StudySet extends Model
 {
-    public const KINDS = ['grade' => '학년', 'exam' => '시험', 'user' => '사용자'];
+    protected $fillable = ['course_id', 'language', 'name', 'description', 'status', 'sort_order'];
 
-    protected $fillable = ['language', 'name', 'kind', 'description', 'is_active', 'sort_order'];
-
-    protected $casts = ['is_active' => 'boolean'];
+    public function course(): BelongsTo
+    {
+        return $this->belongsTo(Course::class);
+    }
 
     public function terms(): BelongsToMany
     {

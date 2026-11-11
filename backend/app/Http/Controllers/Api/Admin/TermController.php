@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use App\Support\Audit;
 
 class TermController extends Controller
 {
@@ -21,6 +22,8 @@ class TermController extends Controller
             ->withCount(['examples', 'images', 'audios'])
             ->when($request->query('language'), fn ($q, $v) => $q->where('language', $v))
             ->when($request->query('level'), fn ($q, $v) => $q->where('level', $v))
+            ->when($request->query('category'), fn ($q, $v) => $q->where('category', $v))
+            ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
             ->when($request->query('q'), fn ($q, $v) => $q->where(fn ($w) => $w->where('text', 'like', "%{$v}%")
                 ->orWhereHas('senses', fn ($s) => $s->where('meaning', 'like', "%{$v}%"))))
             ->orderBy('language')->orderBy('text')
@@ -28,10 +31,14 @@ class TermController extends Controller
 
         return response()->json($this->paginated($page, fn (Term $t) => [
             'id' => $t->id, 'language' => $t->language, 'text' => $t->text, 'reading' => $t->reading,
-            'part_of_speech' => $t->part_of_speech, 'level' => $t->level, 'is_active' => $t->is_active,
+            'part_of_speech' => $t->part_of_speech, 'level' => $t->level, 'category' => $t->category, 'status' => $t->status,
             'meanings' => $t->senses->pluck('meaning'),
             'examples_count' => $t->examples_count, 'images_count' => $t->images_count, 'audios_count' => $t->audios_count,
-        ]) + ['levels' => Term::whereNotNull('level')->distinct()->orderBy('level')->pluck('level')]);
+        ]) + [
+            'levels' => Term::whereNotNull('level')->distinct()->orderBy('level')->pluck('level'),
+            'categories' => Term::whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
+            'status_counts' => Term::selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
+        ]);
     }
 
     public function show(Term $term): JsonResponse
@@ -48,6 +55,7 @@ class TermController extends Controller
 
             return $term;
         });
+        Audit::log('term.created', $term, null, $term->only(['text', 'status']));
 
         return response()->json(['term' => $this->present($term), 'message' => '단어를 저장했습니다.'], 201);
     }
@@ -55,10 +63,12 @@ class TermController extends Controller
     public function update(Request $request, Term $term): JsonResponse
     {
         $data = $this->validated($request, $term);
+        $before = $term->only(['text', 'status', 'level', 'category']);
         DB::transaction(function () use ($request, $term, $data) {
             $term->update($data);
             $this->syncChildren($request, $term);
         });
+        Audit::log('term.updated', $term, $before, $term->only(['text', 'status', 'level', 'category']));
 
         return response()->json(['term' => $this->present($term->fresh()), 'message' => '단어를 저장했습니다.']);
     }
@@ -71,9 +81,24 @@ class TermController extends Controller
         foreach ($term->audios as $audio) {
             Storage::disk('public')->delete($audio->path);
         }
+        Audit::log('term.deleted', $term, $term->only(['text', 'status']));
         $term->delete();
 
         return response()->json(['message' => '단어를 지웠습니다.']);
+    }
+
+    /** 여러 단어 상태 한 번에 바꾸기(검수 승인·숨김 등) */
+    public function bulkStatus(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['integer'],
+            'status' => ['required', Rule::in(array_keys(Term::STATUSES))],
+        ]);
+        $count = Term::whereIn('id', $data['ids'])->update(['status' => $data['status'], 'updated_at' => now()]);
+        Audit::log('term.bulk_status', null, ['ids' => $data['ids']], ['status' => $data['status'], 'count' => $count]);
+
+        return response()->json(['message' => "{$count}개를 ".Term::STATUSES[$data['status']].'(으)로 바꿨습니다.']);
     }
 
     private function present(Term $term): array
@@ -82,12 +107,13 @@ class TermController extends Controller
 
         return [
             'id' => $term->id, 'language' => $term->language, 'text' => $term->text, 'reading' => $term->reading,
-            'part_of_speech' => $term->part_of_speech, 'level' => $term->level, 'is_active' => $term->is_active,
+            'part_of_speech' => $term->part_of_speech, 'level' => $term->level, 'category' => $term->category,
+            'definition' => $term->definition, 'status' => $term->status, 'source' => $term->source,
             'meanings' => $term->senses->pluck('meaning'),
             'examples' => $term->examples->map->only(['id', 'text', 'translation', 'source', 'review_status']),
             'mnemonic' => $term->mnemonics->first()?->text,
             'images' => $term->images->map(fn ($i) => ['id' => $i->id, 'url' => Storage::disk('public')->url($i->path), 'license' => $i->license]),
-            'audios' => $term->audios->map(fn ($a) => ['id' => $a->id, 'url' => Storage::disk('public')->url($a->path)]),
+            'audios' => $term->audios->map(fn ($a) => ['id' => $a->id, 'accent' => $a->accent, 'url' => Storage::disk('public')->url($a->path)]),
         ];
     }
 
@@ -101,7 +127,10 @@ class TermController extends Controller
             'reading' => ['nullable', 'string', 'max:160'],
             'part_of_speech' => ['nullable', 'string', 'max:40'],
             'level' => ['nullable', 'string', 'max:40'],
-            'is_active' => ['nullable', 'boolean'],
+            'category' => ['nullable', 'string', 'max:40'],
+            'definition' => ['nullable', 'string', 'max:2000'],
+            'status' => ['nullable', Rule::in(array_keys(Term::STATUSES))],
+            'audio_accent' => ['nullable', Rule::in(['us', 'uk'])],
             'meanings' => ['array'],
             'meanings.*' => ['nullable', 'string', 'max:255'],
             'examples' => ['array'],
@@ -119,7 +148,8 @@ class TermController extends Controller
         return [
             'language' => $data['language'], 'text' => $data['text'], 'reading' => $data['reading'] ?? null,
             'part_of_speech' => ($data['part_of_speech'] ?? null) ?: null, 'level' => $data['level'] ?? null,
-            'is_active' => $request->boolean('is_active', true),
+            'category' => ($data['category'] ?? null) ?: null, 'definition' => ($data['definition'] ?? null) ?: null,
+            'status' => $data['status'] ?? ($term?->status ?? 'draft'),
         ];
     }
 
@@ -171,7 +201,7 @@ class TermController extends Controller
             ]);
         }
         if ($request->hasFile('audio')) {
-            $term->audios()->create(['language' => $term->language, 'path' => $request->file('audio')->store("audio/{$term->id}", 'public')]);
+            $term->audios()->create(['language' => $term->language, 'accent' => $request->input('audio_accent') ?: null, 'path' => $request->file('audio')->store("audio/{$term->id}", 'public')]);
         }
     }
 }

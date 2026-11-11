@@ -2,21 +2,21 @@
 
 namespace App\Support;
 
-use App\Models\Deck;
+use App\Models\StudySet;
 use App\Models\Term;
 use Illuminate\Support\Facades\DB;
 
 /**
  * 단어 CSV 가져오기 — 관리자 화면 업로드와 `terms:import` 명령이 같이 쓴다.
- * 열: language,text,reading,part_of_speech,level,meanings,example,example_translation
+ * 열: language,text,reading,part_of_speech,level,category,meanings,definition,example,example_translation (status는 선택 — 기본 review)
  * (meanings는 `;`로 여러 개, 첫 줄은 머리글). 같은 언어·단어·품사는 덮어쓴다.
  */
 class TermImporter
 {
-    public const HEADER = ['language', 'text', 'reading', 'part_of_speech', 'level', 'meanings', 'example', 'example_translation'];
+    public const HEADER = ['language', 'text', 'reading', 'part_of_speech', 'level', 'category', 'meanings', 'definition', 'example', 'example_translation'];
 
     /** @return array{created:int, updated:int, skipped:int, errors:list<string>} */
-    public function import(string $path, ?Deck $deck = null): array
+    public function import(string $path, ?StudySet $deck = null): array
     {
         $result = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => []];
         $handle = fopen($path, 'r');
@@ -39,7 +39,7 @@ class TermImporter
         }
 
         $line = 1;
-        $order = $deck ? (int) $deck->terms()->max('deck_term.order') : 0;
+        $order = $deck ? (int) $deck->terms()->max('study_set_term.order') : 0;
         DB::transaction(function () use ($handle, $header, $deck, &$result, &$line, &$order) {
             while (($cols = fgetcsv($handle, escape: '')) !== false) {
                 $line++;
@@ -58,12 +58,16 @@ class TermImporter
 
                 $pos = ($row['part_of_speech'] ?? '') ?: null;
                 $term = Term::where('language', $row['language'])->where('text', $row['text'])->where('part_of_speech', $pos)->first();
-                $values = ['reading' => ($row['reading'] ?? '') ?: null, 'level' => ($row['level'] ?? '') ?: null];
+                $values = [
+                    'reading' => ($row['reading'] ?? '') ?: null, 'level' => ($row['level'] ?? '') ?: null,
+                    'category' => ($row['category'] ?? '') ?: null, 'definition' => ($row['definition'] ?? '') ?: null,
+                ];
                 if ($term) {
                     $term->update($values);
                     $result['updated']++;
                 } else {
-                    $term = Term::create($values + ['language' => $row['language'], 'text' => $row['text'], 'part_of_speech' => $pos, 'is_active' => true]);
+                    $term = Term::create($values + ['language' => $row['language'], 'text' => $row['text'], 'part_of_speech' => $pos, 'source' => 'csv',
+                        'status' => in_array($row['status'] ?? '', ['draft', 'review', 'published'], true) ? $row['status'] : 'review']);
                     $result['created']++;
                 }
 

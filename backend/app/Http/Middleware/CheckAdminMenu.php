@@ -6,13 +6,17 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** 사이트관리자(role=admin) 메뉴 단위 접근 제어 — 교회(ncpcog)와 같음. 최고관리자는 항상 통과. */
+/**
+ * 영역 단위 권한(설계서 12장 RBAC) — 교회 admin.menu와 같은 자리에서 동작한다.
+ * 조회(GET/HEAD)는 read, 그 밖(추가·수정·삭제)은 write 권한이 필요하다. 조회 전용(viewer)은 write가 없다.
+ */
 class CheckAdminMenu
 {
-    public function handle(Request $request, Closure $next, string $menu): Response
+    public function handle(Request $request, Closure $next, string $area): Response
     {
-        if (! $request->user()->canAccessMenu($menu)) {
-            return response()->json(['message' => '이 메뉴에 대한 권한이 없습니다.'], 403);
+        $mode = $request->isMethodSafe() ? 'read' : 'write';
+        if (! $request->user()->canAdmin($area, $mode)) {
+            return response()->json(['message' => $mode === 'write' ? '이 작업을 할 권한이 없습니다.' : '이 메뉴에 대한 권한이 없습니다.'], 403);
         }
 
         return $next($request);

@@ -17,9 +17,13 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
-            // 교회 관리자와 같은 등급 구조: superadmin(전체) / admin(allowed_menus만) / member(앱 사용자)
+            // 설계서(HF-000078) 12장 RBAC: superadmin(전체) / content_admin(콘텐츠) / member_admin(회원) / viewer(조회) / member(앱 회원)
             $table->string('role', 20)->default('member')->index();
-            $table->json('allowed_menus')->nullable();
+            $table->string('nickname', 40)->nullable();
+            $table->string('status', 20)->default('active')->index(); // active / suspended / withdrawn
+            $table->string('suspended_reason', 255)->nullable();
+            $table->string('terms_version', 20)->nullable();
+            $table->timestamp('terms_agreed_at')->nullable();
             $table->timestamp('last_login_at')->nullable();
             $table->rememberToken();
             $table->timestamps();
