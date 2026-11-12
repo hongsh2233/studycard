@@ -2,13 +2,20 @@
 
 namespace Tests\Feature;
 
+use App\Models\AiJobItem;
 use App\Models\AuditLog;
-use App\Models\Example;
+use App\Models\Category;
+use App\Models\PushMessage;
+use App\Models\Setting;
 use App\Models\StudySet;
-use App\Models\Term;
 use App\Models\User;
+use App\Models\Word;
+use App\Services\Ai\GenerationException;
+use App\Services\Ai\WordGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -16,6 +23,12 @@ use Tests\TestCase;
 class AdminBackofficeTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Cache::flush();
+    }
 
     private function user(string $role, array $extra = []): User
     {
@@ -29,6 +42,38 @@ class AdminBackofficeTest extends TestCase
         return $this;
     }
 
+    private function fullWord(array $extra = []): array
+    {
+        return array_merge([
+            'word' => 'abandon', 'part_of_speech' => 'verb', 'meaning_ko' => '버리다 · 포기하다', 'definition_en' => 'to leave something completely',
+            'example_en' => 'He had to abandon the car.', 'example_ko' => '그는 차를 버려야 했다.', 'level' => 'A2',
+            'category_id' => Category::firstOrCreate(['name' => '생활'])->id,
+        ], $extra);
+    }
+
+    private function fakeAi(array|\Throwable $result): void
+    {
+        $this->app->instance(WordGenerator::class, new class($result) implements WordGenerator
+        {
+            public int $calls = 0;
+
+            public function __construct(private array|\Throwable $result) {}
+
+            public function generate(string $word, ?string $partOfSpeech = null): array
+            {
+                $this->calls++;
+                if ($this->result instanceof \Throwable) {
+                    throw $this->result;
+                }
+
+                return $this->result;
+            }
+        });
+    }
+
+    private const AI = ['part_of_speech' => 'verb', 'meaning_ko' => '받아들이다', 'definition_en' => 'to agree to take something', 'example_en' => 'She accepted the gift.',
+        'example_ko' => '그녀는 선물을 받았다.', 'level' => 'A1', 'synonyms' => ['take'], 'antonyms' => ['refuse'], 'image_prompt' => 'a woman receiving a gift'];
+
     public function test_cookie_login_flow_like_church(): void
     {
         $member = $this->user('member');
@@ -37,7 +82,7 @@ class AdminBackofficeTest extends TestCase
         $admin = $this->user('superadmin');
         $this->postJson('/api/admin/auth/login', ['email' => $admin->email, 'password' => 'wrong'])->assertUnauthorized();
         $res = $this->postJson('/api/admin/auth/login', ['email' => $admin->email, 'password' => 'password1'])->assertOk()->assertCookie('admin_token')
-            ->assertJsonPath('user.permissions.admins', 'write');
+            ->assertJsonPath('user.permissions.admins', 'write')->assertJsonPath('user.permissions.publish', true);
         $token = $res->getCookie('admin_token', false)->getValue();
 
         $this->withCredentials()->withUnencryptedCookie('admin_token', $token)->getJson('/api/admin/auth/me')->assertJsonPath('user.email', $admin->email);
@@ -47,155 +92,250 @@ class AdminBackofficeTest extends TestCase
 
         $this->app['auth']->forgetGuards();
         $this->withCredentials()->withUnencryptedCookie('admin_token', $token)->withHeaders(['Origin' => 'https://evil.example'])
-            ->postJson('/api/admin/courses', ['language' => 'en', 'name' => 'x', 'status' => 'draft'])->assertForbidden();
+            ->postJson('/api/admin/categories', ['name' => 'x'])->assertForbidden();
         $this->app['auth']->forgetGuards();
         $this->withCredentials()->withUnencryptedCookie('admin_token', $token)->withHeaders(['Origin' => rtrim(url('/'), '/')])
-            ->postJson('/api/admin/courses', ['language' => 'en', 'name' => 'x', 'status' => 'draft'])->assertCreated();
-
-        // 정지된 관리자는 로그인 불가
-        $suspended = $this->user('content_admin', ['status' => 'suspended']);
-        $this->postJson('/api/admin/auth/login', ['email' => $suspended->email, 'password' => 'password1'])->assertForbidden();
+            ->postJson('/api/admin/categories', ['name' => 'x'])->assertCreated();
     }
 
-    public function test_rbac_like_design_deck(): void
+    /** 설계서 15장 권한 표 */
+    public function test_rbac_table(): void
     {
-        // 콘텐츠 관리자: 콘텐츠 O, 회원 X
         $this->as($this->user('content_admin'));
-        $this->getJson('/api/admin/terms')->assertOk();
-        $this->postJson('/api/admin/courses', ['language' => 'en', 'name' => 'c', 'status' => 'draft'])->assertCreated();
-        $this->getJson('/api/admin/members')->assertForbidden();
-        $this->getJson('/api/admin/stats')->assertOk();
+        $this->getJson('/api/admin/words')->assertOk();
+        $this->postJson('/api/admin/categories', ['name' => '여행'])->assertCreated();
+        $this->getJson('/api/admin/users')->assertForbidden();
+        $this->getJson('/api/admin/settings')->assertOk();
+        $this->putJson('/api/admin/settings', Setting::DEFAULTS)->assertForbidden();
+        $this->getJson('/api/admin/audit-logs')->assertOk();
         $this->getJson('/api/admin/admins')->assertForbidden();
 
-        // 회원 관리자: 회원 O, 콘텐츠 X
         $this->as($this->user('member_admin'));
-        $this->getJson('/api/admin/members')->assertOk();
-        $this->getJson('/api/admin/terms')->assertForbidden();
+        $this->getJson('/api/admin/users')->assertOk();
+        $this->getJson('/api/admin/words')->assertForbidden();
 
-        // 조회 전용: 보기만
         $this->as($this->user('viewer'));
-        $this->getJson('/api/admin/terms')->assertOk();
-        $this->getJson('/api/admin/members')->assertOk();
-        $this->postJson('/api/admin/courses', ['language' => 'en', 'name' => 'c', 'status' => 'draft'])->assertForbidden();
+        $this->getJson('/api/admin/words')->assertOk();
+        $this->getJson('/api/admin/users')->assertOk();
+        $this->postJson('/api/admin/categories', ['name' => 'c'])->assertForbidden();
 
         $this->as($this->user('member'))->getJson('/api/admin/dashboard')->assertForbidden();
     }
 
-    public function test_term_with_design_fields_status_and_audit(): void
+    /** 18.1 개별 등록 — 임시저장 · 검수요청 · 게시(권한) / 미국·영국 발음 따로 / 감사로그(Acceptance 12) */
+    public function test_word_buttons_required_fields_and_audit(): void
     {
         Storage::fake('public');
         $this->as($this->user('superadmin'));
 
-        $res = $this->post('/api/admin/terms', [
-            'language' => 'en', 'text' => 'abandon', 'reading' => '/əˈbæn.dən/', 'part_of_speech' => 'verb', 'level' => 'A2', 'category' => '생활',
-            'definition' => 'to leave something completely', 'status' => 'draft',
-            'meanings' => ['버리다', '', '포기하다'],
-            'examples' => [['text' => 'He had to abandon the car.', 'translation' => '그는 차를 버려야 했다.']],
-            'audio' => UploadedFile::fake()->create('a.mp3', 10, 'audio/mpeg'), 'audio_accent' => 'uk',
-        ], ['Accept' => 'application/json'])->assertCreated()
-            ->assertJsonPath('term.meanings', ['버리다', '포기하다'])
-            ->assertJsonPath('term.definition', 'to leave something completely')
-            ->assertJsonPath('term.status', 'draft')
-            ->assertJsonPath('term.audios.0.accent', 'uk');
-        $id = $res->json('term.id');
+        $id = $this->post('/api/admin/words', ['word' => 'abandon', 'action' => 'draft'], ['Accept' => 'application/json'])
+            ->assertCreated()->assertJsonPath('word.status', 'draft')->json('word.id');
+        // 필수 칸이 비면 검수요청 불가
+        $this->put("/api/admin/words/{$id}", ['word' => 'abandon', 'action' => 'review'], ['Accept' => 'application/json'])->assertStatus(422);
 
-        $this->postJson('/api/admin/terms/bulk-status', ['ids' => [$id], 'status' => 'published'])->assertOk();
-        $this->getJson('/api/admin/terms?status=published')->assertJsonPath('meta.total', 1)->assertJsonPath('status_counts.published', 1);
-        $this->assertTrue(AuditLog::where('action', 'term.bulk_status')->exists());
-        $this->getJson('/api/admin/audit-logs')->assertOk()->assertJsonPath('data.0.action', 'term.bulk_status');
+        $this->post("/api/admin/words/{$id}", $this->fullWord([
+            '_method' => 'PUT', 'action' => 'review',
+            'audio_us' => UploadedFile::fake()->create('us.mp3', 10, 'audio/mpeg'),
+            'audio_uk' => UploadedFile::fake()->create('uk.mp3', 10, 'audio/mpeg'),
+        ]), ['Accept' => 'application/json'])->assertOk()->assertJsonPath('word.status', 'review')
+            ->assertJsonPath('word.meaning_ko', '버리다 · 포기하다');
+        $word = Word::find($id);
+        $this->assertNotNull($word->pronunciation_us_path);
+        $this->assertNotNull($word->pronunciation_uk_path);
+        $this->assertTrue(AuditLog::where('action', 'word.updated')->where('target_id', $id)->exists());
+
+        // 콘텐츠 관리자 게시 권한은 서비스 설정에 따라
+        Setting::write(['content_admin_can_publish' => false]);
+        $this->as($this->user('content_admin'));
+        $this->postJson('/api/admin/words/bulk-status', ['ids' => [$id], 'status' => 'published'])->assertForbidden();
+        Setting::write(['content_admin_can_publish' => true]);
+        $this->postJson('/api/admin/words/bulk-status', ['ids' => [$id], 'status' => 'published'])->assertOk();
+        $this->assertSame('published', $word->fresh()->status);
+        $this->getJson('/api/admin/words?status=published')->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.has_us', true);
     }
 
-    public function test_course_set_and_csv_import(): void
+    /** 19장 검수 — 승인 · 수정 후 승인 · 반려 · 재생성. AI 결과 자동 게시 금지 */
+    public function test_ai_single_generation_goes_to_review_then_approve(): void
+    {
+        $this->fakeAi(self::AI);
+        $this->as($this->user('superadmin'));
+        $cat = Category::create(['name' => '기초']);
+
+        $id = $this->postJson('/api/admin/words/ai-generate', ['word' => 'accept'])->assertCreated()
+            ->assertJsonPath('word.status', 'review')->assertJsonPath('word.ai_draft.meaning_ko', '받아들이다')->json('word.id');
+        $this->assertNull(Word::find($id)->meaning_ko); // 원본(왼쪽)은 입력값 그대로
+        $this->getJson('/api/admin/review')->assertJsonPath('data.0.word', 'accept');
+
+        // 카테고리 없으면 승인 불가(17장 필수)
+        $this->postJson("/api/admin/words/{$id}/review")->assertStatus(422);
+        // 수정 후 승인
+        $this->postJson("/api/admin/words/{$id}/review", ['values' => array_merge(self::AI, ['category_id' => $cat->id, 'meaning_ko' => '수락하다'])])
+            ->assertOk()->assertJsonPath('word.status', 'published')->assertJsonPath('word.meaning_ko', '수락하다');
+        $this->assertTrue(AuditLog::where('action', 'word.approved_edited')->exists());
+
+        // 반려 · 재생성
+        $id2 = $this->postJson('/api/admin/words/ai-generate', ['word' => 'agree'])->json('word.id');
+        $this->postJson("/api/admin/words/{$id2}/reject", ['reason' => '예문이 어색함'])->assertOk();
+        $this->assertSame('draft', Word::find($id2)->status);
+        $this->postJson("/api/admin/words/{$id2}/regenerate")->assertOk()->assertJsonPath('word.status', 'review');
+    }
+
+    /** 18.4 AI 대량 생성 — job queue, 실패 건만 재시도(Acceptance 10) */
+    public function test_ai_batch_failures_retry(): void
     {
         $this->as($this->user('superadmin'));
-        $course = $this->postJson('/api/admin/courses', ['language' => 'en', 'name' => '왕초보 생활영어', 'status' => 'published'])->json('course.id');
-        $setId = $this->postJson('/api/admin/study-sets', ['course_id' => $course, 'language' => 'en', 'name' => '1주차 · 기본 인사', 'status' => 'draft'])->json('study_set.id');
+        $this->fakeAi(new GenerationException('AI 응답 시간 초과'));
+        Setting::write(['ai_retry_count' => 1]);
+        $jobId = $this->postJson('/api/admin/words/ai-generate-batch', ['words' => "apple\nbanana, apple"])->assertCreated()->json('job.id');
+        $this->assertSame(2, AiJobItem::where('ai_job_id', $jobId)->count()); // 중복 제거
+        $this->assertSame(2, AiJobItem::where('status', 'failed')->count());
+        $this->assertSame(2, AiJobItem::first()->attempts); // 1 + 재시도 1
+        $this->getJson('/api/admin/dashboard')->assertJsonFragment(['text' => 'AI 생성 실패 2건']);
 
-        $csv = "\xEF\xBB\xBFlanguage,text,reading,part_of_speech,level,category,meanings,definition,example,example_translation\n"
-            ."en,hello,,interjection,A1,기초,안녕,used as a greeting,Hello there.,안녕하세요.\n"
-            ."en,thanks,,noun,A1,기초,고마움;감사,,,\n"
-            ."xx,bad,,,,,뜻,,,\n";
-        $this->post('/api/admin/terms/import', ['file' => UploadedFile::fake()->createWithContent('w.csv', $csv), 'study_set_id' => $setId], ['Accept' => 'application/json'])
-            ->assertJsonPath('result.created', 2)->assertJsonPath('result.skipped', 1);
-        $this->assertSame('review', Term::where('text', 'hello')->value('status'));
-        $this->assertSame('used as a greeting', Term::where('text', 'hello')->value('definition'));
-        $this->assertSame(2, StudySet::find($setId)->terms()->count());
-        $this->getJson("/api/admin/courses/{$course}")->assertJsonPath('study_sets.0.terms_count', 2);
-
-        $thanks = Term::where('text', 'thanks')->first();
-        $this->deleteJson("/api/admin/study-sets/{$setId}/terms/{$thanks->id}")->assertOk();
-        $this->getJson("/api/admin/study-sets/{$setId}?q=than")->assertJsonCount(1, 'terms')->assertJsonPath('candidates.0.text', 'thanks');
+        $this->fakeAi(self::AI);
+        $this->postJson("/api/admin/words/ai-jobs/{$jobId}/retry")->assertOk();
+        $this->assertSame(2, AiJobItem::where('status', 'review_required')->count());
+        $this->assertSame(0, Word::where('status', 'published')->count());
     }
 
-    public function test_example_review(): void
+    /** 18.2 CSV — 템플릿 · 미리보기 · 오류 행 · 오류 행 수정 · 정상 행만 등록(Acceptance 9) */
+    public function test_csv_preview_fix_commit(): void
     {
-        $admin = $this->user('content_admin');
-        $this->as($admin);
-        $term = Term::create(['language' => 'en', 'text' => 'run']);
-        $ex = Example::create(['term_id' => $term->id, 'text' => 'I run.', 'source' => 'ai_draft']);
-        $this->postJson("/api/admin/examples/{$ex->id}/approve")->assertOk();
-        $this->assertSame($admin->id, $ex->fresh()->reviewed_by);
+        $this->as($this->user('superadmin'));
+        Category::create(['name' => '기초']);
+        $this->get('/api/admin/words/import/template')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $set = StudySet::create(['title' => '1주차', 'status' => 'draft']);
+
+        $head = "word,partOfSpeech,meaningKo,definitionEn,exampleEn,exampleKo,level,category\n";
+        $rows = "hello,interjection,안녕,used as a greeting,Hello there.,안녕하세요.,A1,기초\n"
+            ."thanks,noun,고마움,a word to show you are grateful,Thanks a lot.,정말 고마워.,Z9,기초\n"
+            ."door,noun,문,,Open the door.,문을 열어.,A1,없는카테\n"
+            ."hello,interjection,안녕,dup,Hi.,안녕.,A1,기초\n";
+        for ($i = 0; $i < 996; $i++) {
+            $rows .= "word{$i},noun,뜻{$i},def {$i},Example {$i}.,예문 {$i}.,A1,기초\n";
+        }
+        $import = $this->post('/api/admin/words/import', ['file' => UploadedFile::fake()->createWithContent('w.csv', "\xEF\xBB\xBF".$head.$rows), 'study_set_id' => $set->id], ['Accept' => 'application/json'])
+            ->assertCreated()->assertJsonPath('import.total_rows', 1000)->assertJsonPath('import.valid_rows', 997)->assertJsonPath('import.invalid_rows', 3)->json('import');
+        $this->assertSame(0, Word::count()); // 미리보기 단계에선 아무것도 등록 안 함
+
+        $bad = collect($import['rows'])->firstWhere('data.word', 'thanks');
+        $this->assertStringContainsString('잘못된 레벨', implode(',', $bad['errors']));
+        $this->putJson("/api/admin/words/imports/{$import['id']}/rows", ['rows' => [['line' => $bad['line'], 'data' => ['level' => 'A1']]]])
+            ->assertJsonPath('import.valid_rows', 998);
+
+        $this->postJson("/api/admin/words/imports/{$import['id']}/commit")->assertOk()->assertJsonPath('import.created_count', 998);
+        $this->assertSame(998, Word::where('status', 'review')->count());
+        $this->assertSame(998, $set->words()->count());
+
+        // 인코딩 오류
+        $this->post('/api/admin/words/import', ['file' => UploadedFile::fake()->createWithContent('e.csv', $head.mb_convert_encoding("a,noun,가,d,e.,예.,A1,기초\n", 'EUC-KR', 'UTF-8'))], ['Accept' => 'application/json'])
+            ->assertJsonPath('import.status', 'failed');
     }
 
-    public function test_member_signup_only_terms_email_password_nickname_and_admin_suspend(): void
+    public function test_categories_sets_courses_reorder(): void
     {
-        $this->postJson('/api/v1/auth/register', ['email' => 'a@example.com', 'password' => 'password1', 'nickname' => '영희'])
-            ->assertJsonValidationErrors('terms_agreed');
-        $token = $this->postJson('/api/v1/auth/register', ['email' => 'a@example.com', 'password' => 'password1', 'nickname' => '영희', 'terms_agreed' => true])
-            ->assertCreated()->assertJsonPath('user.nickname', '영희')->json('token');
-        $member = User::where('email', 'a@example.com')->first();
-        $this->assertSame('member', $member->role);
-        $this->assertNotNull($member->terms_version);
+        Storage::fake('public');
+        $this->as($this->user('superadmin'));
+        $cat = $this->postJson('/api/admin/categories', ['name' => '생활'])->json('category.id');
+        $course = $this->post('/api/admin/courses', ['title' => '왕초보 생활영어', 'level' => 'A1', 'status' => 'published', 'cover' => UploadedFile::fake()->image('c.png')], ['Accept' => 'application/json'])
+            ->assertCreated()->json('course');
+        $this->assertNotNull($course['cover_url']);
+        $setA = $this->postJson('/api/admin/study-sets', ['course_id' => $course['id'], 'title' => '1주차', 'status' => 'published', 'category_id' => $cat])->json('study_set.id');
+        $setB = $this->postJson('/api/admin/study-sets', ['course_id' => $course['id'], 'title' => '2주차', 'status' => 'published'])->json('study_set.id');
+        $this->postJson("/api/admin/courses/{$course['id']}/reorder", ['ids' => [$setB, $setA]])->assertOk();
+        $this->getJson("/api/admin/courses/{$course['id']}")->assertJsonPath('study_sets.0.title', '2주차');
 
-        // 학습 기록 → 통계
-        $term = Term::create(['language' => 'en', 'text' => 'abandon', 'status' => 'published']);
-        $ex = Example::create(['term_id' => $term->id, 'text' => 'He had to abandon the car.']);
-        $this->withToken($token)->postJson('/api/v1/study-logs', ['events' => [
-            ['event' => 'term_viewed', 'term_id' => $term->id],
-            ['event' => 'term_viewed', 'term_id' => $term->id],
-            ['event' => 'example_viewed', 'example_id' => $ex->id],
-        ]])->assertCreated();
+        $w1 = Word::create($this->fullWord(['word' => 'one']));
+        $w2 = Word::create($this->fullWord(['word' => 'two']));
+        $this->postJson("/api/admin/study-sets/{$setA}/words", ['word_ids' => [$w1->id, $w2->id]])->assertOk();
+        $this->postJson("/api/admin/study-sets/{$setA}/reorder", ['ids' => [$w2->id, $w1->id]])->assertOk();
+        $this->getJson("/api/admin/study-sets/{$setA}")->assertJsonPath('words.0.word', 'two');
+        $this->deleteJson("/api/admin/categories/{$cat}")->assertStatus(422); // 쓰는 단어 있음
+    }
 
-        $this->app['auth']->forgetGuards();
+    /** 22장 서비스 설정 — SUPER만, 감사로그 */
+    public function test_settings(): void
+    {
+        $this->as($this->user('superadmin'));
+        $this->getJson('/api/admin/settings')->assertOk()->assertJsonPath('settings.default_definition_mode', 'ko');
+        $payload = array_merge(Setting::DEFAULTS, ['default_definition_mode' => 'en', 'allow_user_definition_mode' => false]);
+        $this->putJson('/api/admin/settings', $payload)->assertOk();
+        $this->assertSame('en', Setting::read('default_definition_mode'));
+        $this->assertTrue(AuditLog::where('action', 'settings.updated')->exists());
+    }
+
+    /** 14장 회원관리 — 목록 컬럼, 정지·해제·학습 초기화·재설정 안내·탈퇴·과정 배정 */
+    public function test_member_actions(): void
+    {
+        Notification::fake();
+        $member = $this->user('member', ['nickname' => '영희', 'level' => 'A1']);
         $this->as($this->user('member_admin'));
-        $this->getJson('/api/admin/members')->assertJsonPath('data.0.nickname', '영희')->assertJsonPath('data.0.activity', 3);
-        $this->getJson("/api/admin/members/{$member->id}")->assertJsonPath('learning.terms_viewed', 1);
-        $this->putJson("/api/admin/members/{$member->id}/status", ['status' => 'suspended', 'reason' => '부정 사용'])->assertOk();
-        $this->assertSame(0, $member->tokens()->count());
-        $this->postJson('/api/v1/auth/login', ['email' => 'a@example.com', 'password' => 'password1'])->assertForbidden();
+        $this->getJson('/api/admin/users?level=A1')->assertJsonPath('data.0.nickname', '영희')->assertJsonStructure(['data' => [['daily_goal', 'total_words', 'accuracy', 'level']]]);
+        $this->getJson("/api/admin/users/{$member->id}")->assertOk()->assertJsonStructure(['member', 'learning' => ['total_words', 'total_reviews', 'accuracy', 'streak'], 'preference', 'recent']);
 
-        $stats = $this->getJson('/api/admin/stats?days=7')->assertOk();
-        $stats->assertJsonPath('top_terms.0.text', 'abandon')->assertJsonPath('top_terms.0.views', 2)
-            ->assertJsonPath('top_examples.0.term', 'abandon')
-            ->assertJsonPath('top_members.0.nickname', '영희');
+        $this->postJson("/api/admin/users/{$member->id}/password-reset")->assertOk();
+        Notification::assertSentTo($member, \Illuminate\Auth\Notifications\ResetPassword::class);
+        $this->postJson("/api/admin/users/{$member->id}/reset-study-data")->assertOk();
+        $course = \App\Models\Course::create(['title' => 'c', 'status' => 'published']);
+        $this->putJson("/api/admin/users/{$member->id}/course", ['course_id' => $course->id])->assertOk();
+        $this->assertSame('admin', $member->fresh()->course_assigned_by);
+        $this->patchJson("/api/admin/users/{$member->id}/status", ['status' => 'suspended', 'reason' => '부정 사용'])->assertOk();
+        $this->assertTrue(AuditLog::where('action', 'member.status')->exists());
+    }
+
+    /** 21장 공지·푸시(예약) */
+    public function test_notices_and_push(): void
+    {
+        $this->user('member', ['level' => 'A1']);
+        $this->user('member', ['level' => 'B1']);
+        $this->as($this->user('superadmin'));
+        $this->postJson('/api/admin/notices', ['title' => '점검 안내', 'body' => '내일 점검', 'status' => 'published', 'is_popup' => true])->assertCreated();
+        $this->getJson('/api/v1/notices')->assertJsonPath('data.0.is_popup', true);
+
+        $this->postJson('/api/admin/push', ['title' => '오늘 학습', 'body' => '오늘 학습 3개만 남았어요.', 'target' => 'level', 'target_value' => 'A1'])
+            ->assertCreated()->assertJsonPath('push.status', 'sent')->assertJsonPath('push.recipient_count', 1);
+        $id = $this->postJson('/api/admin/push', ['title' => '예약', 'body' => 'x', 'target' => 'all', 'scheduled_at' => now()->addHour()->toDateTimeString()])->json('push.id');
+        $this->assertSame('scheduled', PushMessage::find($id)->status);
+        $this->travel(2)->hours();
+        $this->artisan('push:dispatch')->assertSuccessful();
+        $this->assertSame(2, PushMessage::find($id)->recipient_count);
+    }
+
+    public function test_dashboard_kpis_and_warnings(): void
+    {
+        $this->as($this->user('superadmin'));
+        Word::create($this->fullWord(['status' => 'published']));
+        Word::create(['word' => 'late', 'status' => 'review', 'review_requested_at' => now()->subDays(2)]);
+        // 기본(휴대폰 음성)에서는 녹음 파일이 없어도 경고하지 않는다
+        $this->getJson('/api/admin/dashboard')->assertOk()
+            ->assertJsonStructure(['kpi' => ['members', 'new_today', 'dau', 'completion_rate', 'review_queue', 'error_content'], 'warnings', 'recent_activity'])
+            ->assertJsonMissing(['text' => '발음 파일 누락 1건 (게시 단어 · 미국/영국)'])
+            ->assertJsonFragment(['text' => '검수대기 24시간 초과 1건']);
+        Setting::write(['audio_source' => 'file_first']);
+        $this->getJson('/api/admin/dashboard')->assertJsonFragment(['text' => '발음 파일 누락 1건 (게시 단어 · 미국/영국)']);
+        $this->getJson('/api/admin/stats?days=7')->assertOk()->assertJsonStructure(['kpi' => ['dau', 'wau', 'signup_to_first_study', 'daily_completion_rate', 'retention_7d', 'avg_session_seconds'], 'top_words', 'top_examples', 'wrong_words', 'level_churn', 'top_members']);
     }
 
     public function test_gpt_mcp_creates_review_drafts_only(): void
     {
         config(['studycard.mcp_keys' => ['secret-key']]);
+        Category::create(['name' => '생활']);
         $rpc = fn ($method, $params = [], $id = 1) => $this->postJson('/api/mcp/secret-key', ['jsonrpc' => '2.0', 'id' => $id, 'method' => $method, 'params' => $params]);
 
         $this->postJson('/api/mcp/wrong', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize'])->assertNotFound();
         $rpc('initialize', ['protocolVersion' => '2025-06-18'])->assertJsonPath('result.serverInfo.name', 'studycard');
-        $this->postJson('/api/mcp/secret-key', ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'])->assertStatus(202);
-        $this->assertContains('create_term_draft', collect($rpc('tools/list')->json('result.tools'))->pluck('name'));
+        $this->assertContains('create_word_draft', collect($rpc('tools/list')->json('result.tools'))->pluck('name'));
 
-        $res = $rpc('tools/call', ['name' => 'create_term_draft', 'arguments' => [
-            'text' => 'abandon', 'part_of_speech' => 'verb', 'level' => 'A2', 'meanings' => ['버리다'],
-            'definition' => 'to leave something completely', 'examples' => [['text' => 'He had to abandon the car.', 'translation' => '그는 차를 버려야 했다.']],
-        ]])->assertOk();
-        $this->assertStringContainsString('"status": "review"', $res->json('result.content.0.text'));
-        $term = Term::where('text', 'abandon')->first();
-        $this->assertSame('review', $term->status);
-        $this->assertSame('ai_draft', $term->examples()->first()->source);
+        $args = ['word' => 'abandon', 'part_of_speech' => 'verb', 'meaning_ko' => '버리다', 'definition_en' => 'to leave something completely',
+            'example_en' => 'He had to abandon the car.', 'example_ko' => '그는 차를 버려야 했다.', 'level' => 'A2', 'category' => '생활'];
+        $rpc('tools/call', ['name' => 'create_word_draft', 'arguments' => $args])->assertOk();
+        $word = Word::where('word', 'abandon')->first();
+        $this->assertSame('review', $word->status);
+        $this->assertSame('버리다', $word->ai_draft['meaning_ko']);
         $this->assertSame('GPT(MCP)', AuditLog::latest('id')->value('actor'));
-
-        $rpc('tools/call', ['name' => 'create_term_draft', 'arguments' => ['text' => 'abandon', 'part_of_speech' => 'verb', 'meanings' => ['x']]])
-            ->assertJsonPath('error.code', -32602);
-        $this->assertStringContainsString('abandon', $rpc('tools/call', ['name' => 'search_terms', 'arguments' => ['q' => '버리']])->json('result.content.0.text'));
-        $this->assertStringContainsString('abandon', $rpc('tools/call', ['name' => 'list_review_queue'])->json('result.content.0.text'));
+        $rpc('tools/call', ['name' => 'create_word_draft', 'arguments' => $args])->assertJsonPath('error.code', -32602);
+        $this->assertStringContainsString('생활', $rpc('tools/call', ['name' => 'list_categories'])->json('result.content.0.text'));
         $rpc('tools/call', ['name' => 'get_stats', 'arguments' => ['days' => 7]])->assertOk();
-        $rpc('nope')->assertJsonPath('error.code', -32601);
     }
 
     public function test_admin_accounts_roles(): void
@@ -207,6 +347,5 @@ class AdminBackofficeTest extends TestCase
         $this->putJson("/api/admin/admins/{$super->id}", ['name' => 's', 'email' => $super->email, 'role' => 'viewer'])->assertOk();
         $this->assertSame('superadmin', $super->fresh()->role);
         $this->deleteJson("/api/admin/admins/{$super->id}")->assertStatus(422);
-        $this->getJson('/api/admin/dashboard')->assertOk()->assertJsonStructure(['members', 'new_today', 'dau', 'review_queue', 'warnings', 'recent_activity']);
     }
 }

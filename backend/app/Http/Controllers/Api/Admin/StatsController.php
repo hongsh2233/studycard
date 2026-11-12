@@ -7,7 +7,7 @@ use App\Support\StudyStats;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-// 통계 — 많이 본 단어 · 많이 본 예문 · 활동 많은 회원 (대표님 요청 2026-11-11)
+// 통계 — 설계서 30장 관리 KPI + 많이 본 단어·예문 · 활동 많은 회원(대표님 요청 2026-11-11)
 class StatsController extends Controller
 {
     public function __invoke(Request $request): JsonResponse

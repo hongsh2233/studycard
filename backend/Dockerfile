@@ -1,11 +1,12 @@
 # 교회(ncpcog) backend/Dockerfile과 같은 사양 — PHP 8.4.27(PHP2Shell 패치) + PostgreSQL + Redis + opcache.
+# + intl: 한국 음력 공휴일(설날·추석·부처님오신날)을 ICU 단기(dangi) 달력으로 계산(상황별 노출).
 FROM php:8.4.27-fpm
 
 RUN apt-get update && apt-get install -y \
-    git unzip libpq-dev libzip-dev libonig-dev libcurl4-openssl-dev \
+    git unzip libpq-dev libzip-dev libonig-dev libcurl4-openssl-dev libicu-dev \
     libwebp-dev libjpeg62-turbo-dev libpng-dev $PHPIZE_DEPS \
     && docker-php-ext-configure gd --with-webp --with-jpeg \
-    && docker-php-ext-install pdo pdo_pgsql zip mbstring curl bcmath gd opcache \
+    && docker-php-ext-install pdo pdo_pgsql zip mbstring curl bcmath gd opcache intl \
     && pecl install redis \
     && docker-php-ext-enable redis \
     && rm -rf /var/lib/apt/lists/*

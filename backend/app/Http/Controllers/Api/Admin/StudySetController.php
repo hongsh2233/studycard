@@ -5,36 +5,36 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Course;
 use App\Models\StudySet;
-use App\Models\Term;
+use App\Models\Word;
 use App\Support\Audit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-// 학습세트(설계서 13장) — 단어 묶음. 과정에 속하거나 단독.
+/** 학습세트(20.1) — 제목 · 설명 · 난이도 · 카테고리 · 단어 목록 · 순서 · 게시 상태. 단어 순서는 드래그 앤 드롭. */
 class StudySetController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        return response()->json(['data' => StudySet::with('course:id,name')->withCount('terms')
+        return response()->json(['data' => StudySet::with('course:id,title', 'category:id,name')->withCount('words')
             ->when($request->query('course_id'), fn ($q, $v) => $q->where('course_id', $v))
-            ->orderBy('language')->orderBy('course_id')->orderBy('sort_order')->orderBy('id')->get()]);
+            ->orderBy('course_id')->orderBy('sequence')->orderBy('id')->get()]);
     }
 
     public function show(Request $request, StudySet $studySet): JsonResponse
     {
-        $studySet->load('terms.senses', 'course:id,name');
+        $studySet->load('words', 'course:id,title', 'category:id,name');
         $candidates = [];
         if ($q = trim((string) $request->query('q'))) {
-            $candidates = Term::with('senses')->where('language', $studySet->language)
-                ->whereNotIn('id', $studySet->terms->pluck('id'))
-                ->where('text', 'like', "%{$q}%")->orderBy('text')->limit(20)->get()
-                ->map(fn ($t) => ['id' => $t->id, 'text' => $t->text, 'status' => $t->status, 'meanings' => $t->senses->pluck('meaning')]);
+            $candidates = Word::whereNotIn('id', $studySet->words->pluck('id'))
+                ->where(fn ($w) => $w->where('word', 'like', "%{$q}%")->orWhere('meaning_ko', 'like', "%{$q}%"))
+                ->orderBy('word')->limit(30)->get()->map(fn ($w) => $this->wordRow($w));
         }
 
         return response()->json([
-            'study_set' => $studySet->only(['id', 'course_id', 'language', 'name', 'description', 'status', 'sort_order']) + ['course' => $studySet->course],
-            'terms' => $studySet->terms->map(fn ($t) => ['id' => $t->id, 'text' => $t->text, 'status' => $t->status, 'meanings' => $t->senses->pluck('meaning')]),
+            'study_set' => $studySet->only(['id', 'course_id', 'title', 'description', 'level', 'category_id', 'sequence', 'status']) + ['course' => $studySet->course, 'category' => $studySet->category],
+            'words' => $studySet->words->map(fn ($w) => $this->wordRow($w)),
             'candidates' => $candidates,
         ]);
     }
@@ -42,27 +42,23 @@ class StudySetController extends Controller
     public function store(Request $request): JsonResponse
     {
         $set = StudySet::create($this->validated($request));
-        Audit::log('study_set.created', $set, null, $set->only(['name', 'status']));
+        Audit::log('study_set.created', $set, null, $set->only(['title', 'status', 'course_id']));
 
         return response()->json(['study_set' => $set, 'message' => '학습세트를 만들었습니다.'], 201);
     }
 
     public function update(Request $request, StudySet $studySet): JsonResponse
     {
-        $data = $this->validated($request);
-        if ($data['language'] !== $studySet->language && $studySet->terms()->exists()) {
-            return response()->json(['message' => '단어가 들어 있어 언어는 바꿀 수 없습니다.'], 422);
-        }
-        $before = $studySet->only(['name', 'status', 'course_id']);
-        $studySet->update($data);
-        Audit::log('study_set.updated', $studySet, $before, $studySet->only(['name', 'status', 'course_id']));
+        $before = $studySet->only(['title', 'status', 'course_id', 'sequence']);
+        $studySet->update($this->validated($request));
+        Audit::log('study_set.updated', $studySet, $before, $studySet->only(['title', 'status', 'course_id', 'sequence']));
 
         return response()->json(['study_set' => $studySet, 'message' => '학습세트를 저장했습니다.']);
     }
 
     public function destroy(StudySet $studySet): JsonResponse
     {
-        Audit::log('study_set.deleted', $studySet, $studySet->only(['name']));
+        Audit::log('study_set.deleted', $studySet, $studySet->only(['title']));
         $studySet->delete();
 
         return response()->json(['message' => '학습세트를 지웠습니다(단어는 그대로 남습니다).']);
@@ -70,32 +66,57 @@ class StudySetController extends Controller
 
     public function attach(Request $request, StudySet $studySet): JsonResponse
     {
-        $data = $request->validate(['term_id' => ['required', Rule::exists('terms', 'id')->where('language', $studySet->language)]]);
-        if (! $studySet->terms()->whereKey($data['term_id'])->exists()) {
-            $studySet->terms()->attach($data['term_id'], ['order' => (int) $studySet->terms()->max('study_set_term.order') + 1]);
+        $ids = $request->validate(['word_ids' => ['required', 'array', 'max:500'], 'word_ids.*' => ['integer', 'exists:words,id']])['word_ids'];
+        $seq = (int) $studySet->words()->max('study_set_words.sequence');
+        foreach ($ids as $id) {
+            if (! $studySet->words()->whereKey($id)->exists()) {
+                $studySet->words()->attach($id, ['sequence' => ++$seq]);
+            }
         }
+        Audit::log('study_set.words_added', $studySet, null, ['word_ids' => $ids]);
 
-        return response()->json(['message' => '단어를 넣었습니다.']);
+        return response()->json(['message' => count($ids).'개 단어를 넣었습니다.']);
     }
 
-    public function detach(StudySet $studySet, Term $term): JsonResponse
+    public function detach(StudySet $studySet, Word $word): JsonResponse
     {
-        $studySet->terms()->detach($term->id);
+        $studySet->words()->detach($word->id);
+        Audit::log('study_set.word_removed', $studySet, ['word_id' => $word->id, 'word' => $word->word]);
 
         return response()->json(['message' => '단어를 뺐습니다.']);
+    }
+
+    /** POST /study-sets/:id/reorder (24장) — 드래그 앤 드롭 결과 순서 */
+    public function reorder(Request $request, StudySet $studySet): JsonResponse
+    {
+        $ids = $request->validate(['ids' => ['required', 'array'], 'ids.*' => ['integer']])['ids'];
+        DB::transaction(function () use ($ids, $studySet) {
+            foreach ($ids as $i => $id) {
+                DB::table('study_set_words')->where('study_set_id', $studySet->id)->where('word_id', $id)->update(['sequence' => $i + 1]);
+            }
+        });
+        Audit::log('study_set.reordered', $studySet, null, ['ids' => $ids]);
+
+        return response()->json(['message' => '단어 순서를 저장했습니다.']);
+    }
+
+    private function wordRow(Word $w): array
+    {
+        return ['id' => $w->id, 'word' => $w->word, 'part_of_speech' => $w->part_of_speech, 'meaning_ko' => $w->meaning_ko, 'level' => $w->level, 'status' => $w->status];
     }
 
     private function validated(Request $request): array
     {
         $data = $request->validate([
             'course_id' => ['nullable', 'exists:courses,id'],
-            'language' => ['required', Rule::in(array_keys(Term::LANGUAGES))],
-            'name' => ['required', 'string', 'max:120'],
+            'title' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:2000'],
+            'level' => ['nullable', Rule::in(Word::CEFR)],
+            'category_id' => ['nullable', 'exists:categories,id'],
             'status' => ['required', Rule::in(array_keys(Course::STATUSES))],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
-        ], [], ['name' => '세트명']);
-        $data['sort_order'] = (int) ($data['sort_order'] ?? 0);
+            'sequence' => ['nullable', 'integer', 'min:0'],
+        ], [], ['title' => '세트 제목']);
+        $data['sequence'] = (int) ($data['sequence'] ?? 0);
 
         return $data;
     }

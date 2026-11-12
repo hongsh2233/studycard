@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { adminApi } from '@/lib/adminApi'
 import s from '@/styles/admin.module.css'
+import BrandLogo from '@/components/BrandLogo'
 import styles from './page.module.css'
 
 export default function AdminLoginPage() {
@@ -36,7 +37,8 @@ export default function AdminLoginPage() {
   return (
     <div className={styles.screen}>
       <form className={styles.card} onSubmit={submit}>
-        <h1 className={styles.title}>studycard</h1>
+        <div className={styles.logo}><BrandLogo height={52} /></div>
+        <h1 className={styles.title}>영단어 스터디 카드</h1>
         <p className={styles.sub}>관리자 로그인</p>
         {error && <p className={s.error} role="alert">{error}</p>}
         <div className={s.field}>
@@ -47,7 +49,7 @@ export default function AdminLoginPage() {
           <label className={s.label} htmlFor="password">비밀번호</label>
           <input id="password" type="password" className={s.input} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
         </div>
-        <button type="submit" className={s.btn} disabled={loading} style={{ width: '100%', justifyContent: 'center' }}>
+        <button type="submit" className={s.btn} disabled={loading} style={{ width: '100%', minHeight: 56 }}>
           {loading ? '확인 중...' : '로그인'}
         </button>
       </form>

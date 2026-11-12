@@ -15,3 +15,7 @@ npm run dev        # http://localhost:3000/admin  (/api → http://localhost:800
 | 일반 PHP 호스팅 | `npm run build:static` | `out/` 안의 내용을 라라벨 `backend/public/`에 복사 (`out/admin` → `public/admin`) |
 
 정적 빌드에서는 동적 경로(`[id]`)를 못 쓰므로 수정 화면 주소는 `/admin/terms/edit?id=12`처럼 쿼리로 둔다.
+
+## 로고
+
+회사 로고(메가버시티)는 `public/brand/megaversity-logo.png`에 두면 관리자 로그인·사이드바에 나온다. 파일이 없으면 글자로 대신 표시한다.

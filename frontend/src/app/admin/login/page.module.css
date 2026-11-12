@@ -1,5 +1,6 @@
-.screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2rem 1rem;
-  background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(37, 99, 235, 0.18), transparent 65%), linear-gradient(180deg, #0f172a 0%, #020617 100%); }
-.card { width: 100%; max-width: 26rem; background: #fff; border-radius: 20px; padding: 2.5rem; box-shadow: 0 25px 50px -12px rgba(2, 6, 23, 0.5); }
-.title { font-size: 1.375rem; font-weight: 700; text-align: center; margin: 0 0 0.25rem; }
-.sub { text-align: center; color: #6b7280; font-size: 0.875rem; margin: 0 0 2rem; }
+/* 설계서 3장 톤 — 밝은 아이보리 배경 + 흰 카드, 메가버시티 로고 */
+.screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 32px 16px; background: var(--bg); }
+.card { width: 100%; max-width: 26rem; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 40px; box-shadow: var(--shadow); }
+.logo { display: flex; justify-content: center; margin-bottom: 24px; }
+.title { font-size: 1.375rem; font-weight: 700; text-align: center; margin: 0 0 4px; color: var(--text); }
+.sub { text-align: center; color: var(--text-2); font-size: 0.9375rem; margin: 0 0 32px; }

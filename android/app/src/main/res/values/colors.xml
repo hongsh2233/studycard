@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 설계서 3.3 컬러 토큰 -->
+    <color name="background">#F7F6F1</color>
+    <color name="icon_background">#FFFFFF</color>
+</resources>

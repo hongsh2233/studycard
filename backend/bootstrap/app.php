@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AdminMiddleware;
 use App\Http\Middleware\CheckAdminMenu;
+use App\Http\Middleware\EnsureMemberActive;
 use App\Http\Middleware\InjectBearerTokenFromCookie;
 use App\Http\Middleware\VerifySameOriginForCookieAuth;
 use Illuminate\Foundation\Application;
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin.menu' => CheckAdminMenu::class,
             'auth.cookie' => InjectBearerTokenFromCookie::class,
             'same-origin' => VerifySameOriginForCookieAuth::class,
+            'member.active' => EnsureMemberActive::class,
         ]);
 
         // auth.cookie → same-origin → auth:sanctum 순서 보장(교회와 같은 이유 — 자세한 설명은 ncpcog 참고)

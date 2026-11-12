@@ -1,14 +1,15 @@
 # studycard
 
 잠금화면에서 단어를 반복해 보고, 누르면 그림·예문·퀴즈로 깊게 외우는 **단어 학습 앱**.
-처음엔 영어(한국 학생·성인)로 시작하고, 같은 구조로 **일본어·중국어**로 넓힌다.
+대상은 40~70대 한국 성인, **영어 단어** 전용. 운영사 메가버시티(MEGAVERSITY).
 
-> 상태: **백오피스 개발 중** (2026-11-10~) · 하이파이브 HF-000077. 사용자 앱(FE)은 대표님 결정 대기.
+> 상태: **백오피스 + 안드로이드 앱 개발 중** (2026-11-10~) · 하이파이브 HF-000077.
 
 | 폴더 | 내용 |
 |---|---|
-| [backend/](backend/README.md) | Laravel 13 API — 과정·세트·단어(영영·CEFR·발음), 검수 상태, 관리자 역할 4종·감사로그, 회원 가입·통계 API, GPT 연동 MCP |
-| [frontend/](frontend/README.md) | Next.js 14 관리자 화면 — 대시보드·단어(일괄 승인)·예문 검수·과정·세트·CSV·회원(상세·정지)·통계·감사로그·관리자 계정 |
+| [backend/](backend/README.md) | Laravel 13 API — 단어(영한·영영·미국/영국 발음)·카테고리·세트·과정, 검수·CSV·AI 생성 큐, 서비스 설정, 회원·공지·푸시·통계·감사로그, 앱 학습 API(복습·퀴즈·통계), GPT 연동 MCP |
+| [android/](android/README.md) | 사용자 앱(Kotlin · Jetpack Compose) — 가입·온보딩·오늘학습·복습·테스트·통계·설정 + **잠금화면 단어 카드** |
+| [frontend/](frontend/README.md) | Next.js 14 관리자 — 설계서 4.2 메뉴 그대로(대시보드·회원·콘텐츠관리·알림/공지·통계·서비스 설정·관리자/권한·감사로그) |
 
 ## 문서
 
@@ -16,7 +17,7 @@
 |---|---|
 | [docs/01-review.md](docs/01-review.md) | 제안서 3종 검토 요약 · 위험 2가지 · 1차 범위 제안 |
 | [docs/02-decisions.md](docs/02-decisions.md) | 고객에게 받을 답 · 우리가 정한 것 · 아직 열린 것 |
-| [docs/03-data-model.md](docs/03-data-model.md) | 다국어(영·일·중) 공용 데이터 구조 초안 |
+| [docs/03-data-model.md](docs/03-data-model.md) | 데이터 구조 — 설계서 23장 그대로 |
 | [docs/04-lockscreen-poc.md](docs/04-lockscreen-poc.md) | 잠금화면 카드 시제품 계획과 대안 |
 | [docs/05-gpt-mcp.md](docs/05-gpt-mcp.md) | GPT 연동 MCP — 연결 방법과 도구 |
 

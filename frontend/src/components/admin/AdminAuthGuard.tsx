@@ -1,8 +1,10 @@
 'use client'
 
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { adminApi, type AdminUser } from '@/lib/adminApi'
+import { KeyRound, LogOut } from 'lucide-react'
+import { adminApi, ROLE_LABELS, type AdminUser } from '@/lib/adminApi'
 import AdminSidebar from './AdminSidebar'
 import styles from './AdminAuthGuard.module.css'
 
@@ -12,12 +14,16 @@ const ACTIVITY_EVENTS = ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'
 
 const AdminUserContext = createContext<AdminUser | null>(null)
 export const useAdminUser = () => useContext(AdminUserContext)
+const RefreshContext = createContext<() => void>(() => {})
+/** 검수대기 수 등 사이드바 숫자 다시 읽기 */
+export const useRefreshBadges = () => useContext(RefreshContext)
 
 export default function AdminAuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname().replace(/\/$/, '')
   const isLoginPage = pathname === '/admin/login'
   const [user, setUser] = useState<AdminUser | null>(null)
+  const [reviewCount, setReviewCount] = useState(0)
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -32,6 +38,13 @@ export default function AdminAuthGuard({ children }: { children: React.ReactNode
       cancelled = true
     }
   }, [isLoginPage, router])
+
+  const refreshBadges = useCallback(() => {
+    if (!user?.permissions.content) return
+    adminApi.review.list(1).then(({ data }) => setReviewCount(data?.meta.total ?? 0))
+  }, [user])
+
+  useEffect(() => { refreshBadges() }, [refreshBadges, pathname])
 
   useEffect(() => {
     if (isLoginPage || !user) return
@@ -52,15 +65,29 @@ export default function AdminAuthGuard({ children }: { children: React.ReactNode
     }
   }, [isLoginPage, user, router])
 
+  async function logout() {
+    await adminApi.auth.logout()
+    router.replace('/admin/login')
+  }
+
   if (isLoginPage) return <>{children}</>
   if (!user) return <p className={styles.loading}>불러오는 중...</p>
 
   return (
     <AdminUserContext.Provider value={user}>
-      <div className={styles.layout}>
-        <AdminSidebar user={user} />
-        <main className={styles.main}>{children}</main>
-      </div>
+      <RefreshContext.Provider value={refreshBadges}>
+        <div className={styles.layout}>
+          <AdminSidebar user={user} reviewCount={reviewCount} />
+          <div className={styles.body}>
+            <header className={styles.header}>
+              <span className={styles.who}><b>{user.name}</b> · {ROLE_LABELS[user.role]}</span>
+              <Link href="/admin/account" className={styles.headerLink}><KeyRound size={15} aria-hidden />비밀번호 변경</Link>
+              <button type="button" onClick={logout} className={styles.headerLink}><LogOut size={15} aria-hidden />로그아웃</button>
+            </header>
+            <main className={styles.main}>{children}</main>
+          </div>
+        </div>
+      </RefreshContext.Provider>
     </AdminUserContext.Provider>
   )
 }

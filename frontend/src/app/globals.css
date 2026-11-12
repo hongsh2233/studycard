@@ -1,4 +1,38 @@
+/* 설계서(HF-000078) 3장 디자인 컨셉 — Calm · Clear · Encouraging · Mature · Trustworthy
+   3.3 컬러 토큰 · 3.4 타이포(Noto Sans KR) · 3.5 8px spacing */
+:root {
+  --bg: #F7F6F1;          /* Background */
+  --surface: #FFFFFF;     /* Surface */
+  --primary: #176B68;     /* Primary — CTA, 선택 상태 */
+  --primary-dark: #0E4E4B;
+  --primary-soft: #E3EFEE;
+  --text: #18212B;        /* Text Primary */
+  --text-2: #65717D;      /* Text Secondary */
+  --border: #DDE2E6;
+  --success: #2E7D5B;
+  --success-soft: #E5F2EC;
+  --warning: #B7791F;
+  --warning-soft: #FBF1E1;
+  --error: #B54747;
+  --error-soft: #F8E7E7;
+  --info: #3C6EAA;
+  --info-soft: #E6EEF7;
+  --navy: #2F3E5C;
+  --navy-soft: #E7EAF0;
+  --gray-soft: #EEF0F2;
+  --radius: 12px;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+  --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; --s6: 48px;
+}
+
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-body { font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif; color: #111827; background: #f9fafb; }
-:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+body {
+  font-family: 'Noto Sans KR', 'Noto Sans CJK KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  font-size: 15px;
+  line-height: 1.55;
+}
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -1,4 +1,11 @@
-.layout { display: flex; min-height: 100vh; background: #f9fafb; }
-.main { flex: 1 1 0%; min-width: 0; padding: 2rem; }
-.loading { padding: 2rem; color: #9ca3af; font-size: 0.875rem; }
-@media (max-width: 760px) { .layout { flex-direction: column; } .main { padding: 1rem; } }
+/* 관리자는 데스크톱 전용(설계서 26장) — 최소 1280px, 좁은 창에서는 가로 스크롤 */
+.layout { display: flex; min-height: 100vh; min-width: 1280px; background: var(--bg); }
+.body { flex: 1 1 0%; min-width: 0; display: flex; flex-direction: column; }
+/* 설계서 26.1 — 상단 64px header, 본문 최대폭 1440px */
+.header { height: 64px; flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 32px; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
+.who { font-size: 0.875rem; color: var(--text-2); }
+.who b { color: var(--text); font-weight: 600; }
+.headerLink { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; color: var(--text); text-decoration: none; background: none; border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-family: inherit; }
+.headerLink:hover { background: var(--gray-soft); }
+.main { flex: 1 1 0%; width: 100%; max-width: 1440px; padding: 32px; }
+.loading { padding: 2rem; color: var(--text-2); font-size: 0.9375rem; }
