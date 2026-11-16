@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 메가버시티 로고 마크를 원본 비율 그대로 벡터로 다시 그림(원본 432px 기준 측정: 선 두께 15, 바깥 네모 96~335, 홈 171~261) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="432"
+    android:viewportHeight="432">
+    <path
+        android:pathData="M103.5,103.5 H327.5 V327.5 H103.5 Z M103.5,178.5 H178.5 V254 H253.5 V178.5 H327.5"
+        android:strokeColor="#18212B"
+        android:strokeWidth="15"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+</vector>

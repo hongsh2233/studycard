@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 상단 알림줄 아이콘 — 로고 마크(흰색 단색, 시스템이 색을 입힘) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="248"
+    android:viewportHeight="248">
+    <path
+        android:pathData="M12,12 H236 V236 H12 Z M12,87 H87 V162.5 H162 V87 H236"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="18"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+</vector>
