@@ -348,4 +348,33 @@ class AdminBackofficeTest extends TestCase
         $this->assertSame('superadmin', $super->fresh()->role);
         $this->deleteJson("/api/admin/admins/{$super->id}")->assertStatus(422);
     }
+
+    public function test_mcp_key_managed_in_admin_screen(): void
+    {
+        config(['studycard.mcp_keys' => []]);
+        $rpc = fn (string $key) => $this->postJson("/api/mcp/{$key}", ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list']);
+
+        // 최고관리자만
+        $this->as($this->user('content_admin'))->getJson('/api/admin/mcp-key')->assertForbidden();
+
+        $this->as($this->user('superadmin'));
+        $this->getJson('/api/admin/mcp-key')->assertOk()->assertJson(['key' => null]);
+        $key = $this->postJson('/api/admin/mcp-key')->assertOk()->json('key');
+        $this->assertSame(40, strlen($key));
+        $this->getJson('/api/admin/mcp-key')->assertJson(['key' => $key]);
+        // 서비스 설정 값 목록에는 키가 나가지 않는다
+        $this->assertArrayNotHasKey('mcp_key', $this->getJson('/api/admin/settings')->json('settings'));
+
+        $this->assertCount(6, $rpc($key)->assertOk()->json('result.tools'));
+
+        // 새 주소 → 예전 주소는 못 씀
+        $new = $this->postJson('/api/admin/mcp-key')->json('key');
+        $rpc($key)->assertNotFound();
+        $rpc($new)->assertOk();
+
+        // 끊기
+        $this->deleteJson('/api/admin/mcp-key')->assertOk();
+        $rpc($new)->assertNotFound();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'mcp.key_rotated']);
+    }
 }

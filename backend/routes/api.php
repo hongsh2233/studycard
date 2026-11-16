@@ -110,6 +110,11 @@ Route::prefix('admin')->group(function () {
         Route::middleware('admin.menu:audit')->get('/audit-logs', AuditLogController::class);
 
         Route::apiResource('admins', AdminUserController::class)->parameters(['admins' => 'admin']);
+
+        // GPT·제미나이 연결(MCP) 주소 — 최고관리자만
+        Route::get('/mcp-key', [\App\Http\Controllers\Api\Admin\McpKeyController::class, 'show']);
+        Route::post('/mcp-key', [\App\Http\Controllers\Api\Admin\McpKeyController::class, 'store']);
+        Route::delete('/mcp-key', [\App\Http\Controllers\Api\Admin\McpKeyController::class, 'destroy']);
     });
 });
 

@@ -398,6 +398,13 @@ export const adminApi = {
       req<{ admin: AdminUser } & Msg>(id ? `/admins/${id}` : '/admins', json(id ? 'PUT' : 'POST', payload)),
     remove: (id: number) => req<Msg>(`/admins/${id}`, json('DELETE')),
   },
+
+  // GPT·제미나이 연결(MCP) 주소 — 최고관리자만
+  mcpKey: {
+    get: () => req<{ key: string | null }>('/mcp-key'),
+    create: () => req<{ key: string } & Msg>('/mcp-key', json('POST')),
+    remove: () => req<{ key: null } & Msg>('/mcp-key', json('DELETE')),
+  },
 }
 
 export function firstError(error: string | null, errors: Record<string, string[]> | null): string {

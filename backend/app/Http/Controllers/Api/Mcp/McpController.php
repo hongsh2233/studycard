@@ -29,8 +29,9 @@ class McpController extends Controller
 
     public function handle(Request $request, string $key): JsonResponse|Response
     {
-        $keys = config('studycard.mcp_keys');
-        if (! $keys || ! collect($keys)->contains(fn ($k) => hash_equals($k, $key))) {
+        // 관리자 화면에서 만든 키 + 서버 .env(MCP_API_KEYS) 키
+        $keys = array_values(array_filter([...config('studycard.mcp_keys'), \App\Http\Controllers\Api\Admin\McpKeyController::storedKey()]));
+        if (! $keys ||! collect($keys)->contains(fn ($k) => hash_equals($k, $key))) {
             return response()->json(['message' => 'Not Found'], 404);
         }
 
