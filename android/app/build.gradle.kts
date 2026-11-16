@@ -6,7 +6,9 @@ plugins {
 }
 
 // 서버 주소 — 운영 도메인이 정해지면 release 값만 바꾼다. 개발용(debug)은 로그인 화면에서도 바꿀 수 있다.
-val releaseApiBase = (project.findProperty("API_BASE_URL") as String?) ?: "https://studycard.example.com/api/v1/"
+// 디버그 앱이 볼 서버 — 기본은 에뮬레이터용 PC 서버, 실기기 시연은 -PDEBUG_API_BASE_URL=https://studycard.exawave.co.kr/api/v1/
+val debugApiBase = (project.findProperty("DEBUG_API_BASE_URL") as String?) ?: "http://10.0.2.2:8000/api/v1/"
+val releaseApiBase = (project.findProperty("API_BASE_URL") as String?) ?: "https://studycard.exawave.co.kr/api/v1/"
 
 android {
     namespace = "com.megaversity.wordcard"
@@ -25,7 +27,7 @@ android {
     buildTypes {
         debug {
             // 에뮬레이터에서 PC의 라라벨(포트 8000)
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/api/v1/\"")
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiBase\"")
             applicationIdSuffix = ".debug"
             manifestPlaceholders["cleartext"] = "true"
         }
