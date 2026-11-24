@@ -22,8 +22,14 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // 비밀번호 재설정 링크(5.4) — 앱 화면 주소로. 앱이 정해지면 APP_RESET_PASSWORD_URL만 바꾼다.
-        \Illuminate\Auth\Notifications\ResetPassword::createUrlUsing(fn ($user, string $token) => rtrim((string) config('studycard.reset_password_url'), '?&')
-            .(str_contains((string) config('studycard.reset_password_url'), '?') ? '&' : '?').http_build_query(['token' => $token, 'email' => $user->email]));
+        // 비밀번호 재설정 링크(5.4) — 앱 화면 주소로. 관리자 「서버 연동 설정」 값 우선(없으면 .env APP_RESET_PASSWORD_URL).
+        \Illuminate\Auth\Notifications\ResetPassword::createUrlUsing(function ($user, string $token) {
+            $url = (string) \App\Support\ServerConfig::get('reset_password_url');
+
+            return rtrim($url, '?&').(str_contains($url, '?') ? '&' : '?').http_build_query(['token' => $token, 'email' => $user->email]);
+        });
+
+        // 메일 계정도 관리자 화면 값 우선(회의 11-24 §1) — 메일을 보내기 직전에 적용
+        $this->app->beforeResolving('mail.manager', fn () => \App\Support\ServerConfig::applyMail());
     }
 }

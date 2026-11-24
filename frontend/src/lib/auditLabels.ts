@@ -36,6 +36,7 @@ const LABELS: Record<string, string> = {
   'push.created': '푸시 발송/예약',
   'push.cancelled': '푸시 예약 취소',
   'settings.updated': '서비스 설정 변경',
+  'server_config.updated': '서버 연동 설정 변경',
   'mcp.key_created': 'GPT·제미나이 연결 주소 생성',
   'mcp.key_rotated': 'GPT·제미나이 연결 주소 새로 발급',
   'mcp.key_deleted': 'GPT·제미나이 연결 끊기',

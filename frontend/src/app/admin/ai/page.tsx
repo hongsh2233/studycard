@@ -68,7 +68,7 @@ export default function AiBatchPage() {
     <div>
       <div className={s.head}><h1 className={s.title}>AI 대량생성</h1></div>
       <p className={s.desc}>단어만 넣으면 품사 · 한국어 뜻 · 쉬운 영영 정의 · 예문 · 해석 · CEFR · 유의어/반의어를 만듭니다. 결과는 <b>자동 게시하지 않고</b> 검수대기로 들어갑니다. 실패한 건은 숨기지 않고 표시하며 실패 건만 다시 시도할 수 있습니다.</p>
-      {!keyOk && <p className={s.error}>서버에 AI 키(OPENAI_API_KEY)가 설정되지 않아 모든 생성이 실패합니다. 서버 .env에 키를 넣어 주세요.</p>}
+      {!keyOk && <p className={s.error}>AI 키(OpenAI)가 등록되지 않아 모든 생성이 실패합니다. 최고관리자가 「서버 연동 설정」에서 키를 넣어 주세요.</p>}
       {message && <p className={s.ok} role="status">{message}</p>}
       {error && <p className={s.error} role="alert">{error}</p>}
 

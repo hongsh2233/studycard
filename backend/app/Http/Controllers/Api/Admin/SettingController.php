@@ -22,7 +22,7 @@ class SettingController extends Controller
             'settings' => Setting::values(),
             'defaults' => Setting::DEFAULTS,
             'courses' => Course::orderBy('sort_order')->get(['id', 'title', 'level', 'status']),
-            'ai_key_configured' => (bool) config('services.openai.key'),
+            'ai_key_configured' => (bool) \App\Support\ServerConfig::get('openai_api_key'),
         ]);
     }
 

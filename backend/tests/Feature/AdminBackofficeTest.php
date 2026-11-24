@@ -376,5 +376,62 @@ class AdminBackofficeTest extends TestCase
         $this->deleteJson('/api/admin/mcp-key')->assertOk();
         $rpc($new)->assertNotFound();
         $this->assertDatabaseHas('audit_logs', ['action' => 'mcp.key_rotated']);
+        // 연결 키도 암호화 저장
+        $this->assertStringNotContainsString($new, (string) \Illuminate\Support\Facades\DB::table('settings')->value('value'));
+
+        // 예전(암호화 전) 운영 DB의 'mcp_key' 행 → 이전 마이그레이션 후에도 같은 주소로 연결됨
+        \Illuminate\Support\Facades\DB::table('settings')->insert(['key' => 'mcp_key', 'value' => json_encode('legacy-plain-key'), 'created_at' => now(), 'updated_at' => now()]);
+        (require database_path('migrations/2026_11_24_000001_encrypt_mcp_key.php'))->up();
+        Cache::flush();
+        $this->assertDatabaseMissing('settings', ['key' => 'mcp_key']);
+        $rpc('legacy-plain-key')->assertOk();
+    }
+
+    public function test_server_config_encrypted_in_admin_screen(): void
+    {
+        config(['services.openai.key' => null, 'mail.default' => 'log']);
+        $this->as($this->user('content_admin'))->getJson('/api/admin/server-config')->assertForbidden();
+
+        $super = $this->user('superadmin');
+        $this->as($super);
+        $this->getJson('/api/admin/server-config')->assertOk()->assertJsonPath('items.openai_api_key.value', null)->assertJsonPath('mail_active', false);
+        $this->postJson('/api/admin/server-config/test-mail')->assertStatus(422);
+
+        $secret = 'sk-test-1234567890abcdWXYZ';
+        $this->putJson('/api/admin/server-config', [
+            'openai_api_key' => $secret, 'mail_host' => 'smtp.example.com', 'mail_port' => '465',
+            'mail_username' => 'noreply@example.com', 'mail_password' => 'mail-pass-9999', 'mail_from_address' => 'noreply@example.com',
+            'reset_password_url' => 'https://example.com/reset', 'terms_version' => '2026-12-01',
+        ])->assertOk()->assertJsonPath('items.openai_api_key.value', '••••WXYZ')->assertJsonPath('mail_active', true);
+
+        // DB에는 암호문만, 감사로그에는 항목 이름만
+        $raw = \Illuminate\Support\Facades\DB::table('settings')->where('key', 'like', 'server.%')->pluck('value')->implode(' ');
+        $this->assertStringNotContainsString($secret, $raw);
+        $this->assertStringNotContainsString('mail-pass-9999', $raw);
+        $this->assertStringNotContainsString('smtp.example.com', $raw);
+        $log = AuditLog::where('action', 'server_config.updated')->first();
+        $this->assertContains('openai_api_key', $log->after['changed']);
+        $this->assertStringNotContainsString($secret, json_encode($log->after));
+        // 응답에도 원래 키가 나가지 않는다
+        $this->assertStringNotContainsString($secret, $this->getJson('/api/admin/server-config')->getContent());
+        $this->assertTrue($this->getJson('/api/admin/settings')->json('ai_key_configured'));
+
+        // 실제 사용처: AI 키 · 메일(465 → smtps) · 재설정 링크 · 약관 버전
+        $this->assertSame($secret, \App\Support\ServerConfig::get('openai_api_key'));
+        \App\Support\ServerConfig::applyMail();
+        $this->assertSame(['smtp', 'smtp.example.com', 465, 'smtps'], [config('mail.default'), config('mail.mailers.smtp.host'), config('mail.mailers.smtp.port'), config('mail.mailers.smtp.scheme')]);
+        $this->assertStringStartsWith('https://example.com/reset?token=', (new \Illuminate\Auth\Notifications\ResetPassword('tok'))->toMail($super)->actionUrl);
+        $this->postJson('/api/v1/auth/signup', ['nickname' => '새회원', 'email' => 'new@example.com', 'password' => 'password1', 'password_confirmation' => 'password1', 'terms_agreed' => true, 'privacy_agreed' => true])->assertCreated();
+        $this->assertSame('2026-12-01', User::where('email', 'new@example.com')->value('terms_version'));
+
+        // 비밀값 빈칸 = 그대로, clear = 지움(→ .env 값으로 돌아감)
+        $this->putJson('/api/admin/server-config', ['openai_api_key' => ''])->assertJsonPath('message', '바뀐 값이 없습니다.');
+        $this->assertSame($secret, \App\Support\ServerConfig::get('openai_api_key'));
+        config(['services.openai.key' => 'env-key']);
+        $this->putJson('/api/admin/server-config', ['clear' => ['openai_api_key']])->assertOk()->assertJsonPath('items.openai_api_key.env', true);
+        $this->assertSame('env-key', \App\Support\ServerConfig::get('openai_api_key'));
+
+        // 잘못된 값
+        $this->putJson('/api/admin/server-config', ['mail_port' => 'abc', 'reset_password_url' => 'not-url'])->assertStatus(422);
     }
 }

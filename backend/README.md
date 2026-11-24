@@ -17,7 +17,10 @@ php artisan schedule:work                          # 예약 푸시(운영은 sch
 ```
 
 DB는 기본 SQLite. MySQL/PostgreSQL 모두 된다(`.env`의 `DB_*`만 바꾸면 됨 — DB 전용 기능은 쓰지 않음).
-`.env`: `OPENAI_API_KEY`(AI 생성, 서버 전용 — 없으면 생성이 "키 없음"으로 실패 표시), `MCP_API_KEYS`, `APP_RESET_PASSWORD_URL`.
+`.env`에는 서버가 켜지는 데 필요한 값(APP_KEY·APP_URL·DB·Redis)만 둔다. OpenAI 키·메일(SMTP) 계정·비밀번호 재설정 링크·약관 버전은
+관리자 > **서버 연동 설정**(최고관리자)에서 등록 — `settings` 표 `server.*` 행에 `APP_KEY`로 암호화 저장(`app/Support/ServerConfig.php`, 회의 11-24 §1).
+화면 값이 없으면 예전 `.env` 값(`OPENAI_API_KEY`, `MAIL_*`, `APP_RESET_PASSWORD_URL`, `TERMS_VERSION`, `MCP_API_KEYS`)을 그대로 쓴다.
+⚠️ `APP_KEY`가 바뀌면 화면에서 등록한 값을 읽지 못한다(서버 이전 시 그대로 옮길 것).
 
 ## 인증 (교회와 같음)
 

@@ -8,16 +8,16 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
 /**
- * OpenAI 호환 Chat Completions(JSON 응답)로 생성. 키·주소는 .env(OPENAI_API_KEY, OPENAI_BASE_URL), 모델·timeout은 서비스 설정.
+ * OpenAI 호환 Chat Completions(JSON 응답)로 생성. 키·주소는 관리자 「서버 연동 설정」(없으면 .env OPENAI_API_KEY·OPENAI_BASE_URL), 모델·timeout은 서비스 설정.
  * 예문은 새로 지은 문장만(다른 앱·사전 문장 복사 금지 — CLAUDE.md 저작권 원칙).
  */
 class OpenAiWordGenerator implements WordGenerator
 {
     public function generate(string $word, ?string $partOfSpeech = null): array
     {
-        $key = config('services.openai.key');
+        $key = \App\Support\ServerConfig::get('openai_api_key');
         if (! $key) {
-            throw new GenerationException('AI 키가 설정되지 않았습니다(서버 .env OPENAI_API_KEY).', retryable: false);
+            throw new GenerationException('AI 키가 설정되지 않았습니다(관리자 > 서버 연동 설정에서 OpenAI 키 등록).', retryable: false);
         }
 
         $prompt = "English word: \"{$word}\"".($partOfSpeech ? " (part of speech: {$partOfSpeech})" : '')."\n"
@@ -29,7 +29,7 @@ class OpenAiWordGenerator implements WordGenerator
         try {
             $res = Http::withToken($key)
                 ->timeout((int) Setting::read('ai_timeout_seconds'))
-                ->post(rtrim((string) config('services.openai.base_url'), '/').'/chat/completions', [
+                ->post(rtrim((string) \App\Support\ServerConfig::get('openai_base_url'), '/').'/chat/completions', [
                     'model' => Setting::read('ai_model'),
                     'response_format' => ['type' => 'json_object'],
                     'temperature' => 0.4,

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BarChart3, Bell, BookOpen, Bot, History, LayoutDashboard, Settings, Shield, Users } from 'lucide-react'
+import { BarChart3, Bell, BookOpen, Bot, History, KeyRound, LayoutDashboard, Settings, Shield, Users } from 'lucide-react'
 import clsx from 'clsx'
 import type { AdminUser, Area } from '@/lib/adminApi'
 import { canRead, canWrite } from '@/lib/permissions'
@@ -56,6 +56,7 @@ export default function AdminSidebar({ user, reviewCount }: { user: AdminUser; r
         {user.role === 'superadmin' && top('/admin/admins', '관리자/권한', Shield)}
         {can('audit') && top('/admin/audit', '감사로그', History)}
         {user.role === 'superadmin' && top('/admin/gpt', 'GPT·제미나이 연결', Bot)}
+        {user.role === 'superadmin' && top('/admin/server', '서버 연동 설정', KeyRound)}
       </nav>
     </aside>
   )

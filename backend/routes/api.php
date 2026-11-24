@@ -115,6 +115,12 @@ Route::prefix('admin')->group(function () {
         Route::get('/mcp-key', [\App\Http\Controllers\Api\Admin\McpKeyController::class, 'show']);
         Route::post('/mcp-key', [\App\Http\Controllers\Api\Admin\McpKeyController::class, 'store']);
         Route::delete('/mcp-key', [\App\Http\Controllers\Api\Admin\McpKeyController::class, 'destroy']);
+
+        // 서버 연동 설정(OpenAI 키·메일 계정 등, 암호화 저장) — 최고관리자만(회의 11-24 §1)
+        Route::get('/server-config', [\App\Http\Controllers\Api\Admin\ServerConfigController::class, 'show']);
+        Route::put('/server-config', [\App\Http\Controllers\Api\Admin\ServerConfigController::class, 'update']);
+        Route::post('/server-config/test-mail', [\App\Http\Controllers\Api\Admin\ServerConfigController::class, 'testMail']);
+        Route::post('/server-config/test-ai', [\App\Http\Controllers\Api\Admin\ServerConfigController::class, 'testAi']);
     });
 });
 

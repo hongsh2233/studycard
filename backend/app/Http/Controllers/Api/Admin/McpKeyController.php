@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Setting;
 use App\Support\Audit;
+use App\Support\ServerConfig;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 /**
  * GPT·제미나이 연결(MCP) 키 — 최고관리자가 관리자 화면에서 직접 만들고 바꾼다(서버 .env 수정 없이).
- * 키는 settings 테이블 'mcp_key' 행에 저장(서비스 설정 화면 값 목록에는 나가지 않음).
+ * 키는 settings 테이블 'server.mcp_key' 행에 암호화 저장(ServerConfig, 서비스 설정 화면 값 목록에는 나가지 않음).
  * 감사로그에는 키 값을 남기지 않는다.
  */
 class McpKeyController extends Controller implements HasMiddleware
@@ -30,11 +30,10 @@ class McpKeyController extends Controller implements HasMiddleware
         }];
     }
 
+    /** 화면에서 만든 키(암호화 저장 — 회의 11-24 §1) */
     public static function storedKey(): ?string
     {
-        $value = Setting::query()->whereKey(self::SETTING_KEY)->value('value');
-
-        return is_string($value) && $value !== '' ? $value : null;
+        return ServerConfig::stored(self::SETTING_KEY);
     }
 
     public function show(): JsonResponse
@@ -47,7 +46,7 @@ class McpKeyController extends Controller implements HasMiddleware
     {
         $had = self::storedKey() !== null;
         $key = Str::random(40);
-        Setting::updateOrCreate(['key' => self::SETTING_KEY], ['value' => $key]);
+        ServerConfig::put(self::SETTING_KEY, $key);
         Audit::log($had ? 'mcp.key_rotated' : 'mcp.key_created');
 
         return response()->json(['key' => $key, 'message' => $had ? '새 연결 주소를 만들었습니다. 예전 주소는 이제 쓸 수 없습니다.' : '연결 주소를 만들었습니다.']);
@@ -56,7 +55,7 @@ class McpKeyController extends Controller implements HasMiddleware
     /** 연결 끊기 */
     public function destroy(Request $request): JsonResponse
     {
-        Setting::query()->whereKey(self::SETTING_KEY)->delete();
+        ServerConfig::put(self::SETTING_KEY, null);
         Audit::log('mcp.key_deleted');
 
         return response()->json(['key' => null, 'message' => '연결을 끊었습니다. GPT·제미나이에서 더 이상 접근할 수 없습니다.']);

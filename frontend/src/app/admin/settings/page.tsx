@@ -122,7 +122,7 @@ export default function SettingsPage() {
             {toggle('content_admin_can_publish', '콘텐츠 관리자도 게시·승인할 수 있음 (끄면 최고관리자만)')}
             <div className={s.field}><label className={s.label} htmlFor="dup">CSV 중복 단어 기본 처리</label>
               <select id="dup" className={s.input} value={form.csv_duplicate_policy} onChange={(e) => set('csv_duplicate_policy', e.target.value)}>{Object.entries(DUP).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-            {!aiKey && <p className={s.error}>서버에 AI 키(OPENAI_API_KEY)가 없습니다. AI 생성이 모두 실패합니다.</p>}
+            {!aiKey && <p className={s.error}>AI 키(OpenAI)가 등록되지 않았습니다. AI 생성이 모두 실패합니다. 「서버 연동 설정」에서 등록하세요.</p>}
             <div className={s.row}>
               <div className={s.field}><label className={s.label} htmlFor="model">모델</label><input id="model" className={s.input} value={form.ai_model} onChange={(e) => set('ai_model', e.target.value)} /></div>
               <div className={s.field}><label className={s.label} htmlFor="timeout">timeout (초)</label><input id="timeout" type="number" min={5} className={s.input} value={form.ai_timeout_seconds} onChange={num('ai_timeout_seconds')} /></div>

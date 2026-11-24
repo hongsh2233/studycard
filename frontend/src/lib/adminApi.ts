@@ -405,7 +405,18 @@ export const adminApi = {
     create: () => req<{ key: string } & Msg>('/mcp-key', json('POST')),
     remove: () => req<{ key: null } & Msg>('/mcp-key', json('DELETE')),
   },
+
+  // 서버 연동 설정(OpenAI 키·메일 계정 등, 서버에서 암호화 저장) — 최고관리자만
+  serverConfig: {
+    get: () => req<ServerConfigData>('/server-config'),
+    save: (payload: Record<string, string | string[]>) => req<ServerConfigData & Msg>('/server-config', json('PUT', payload)),
+    testMail: () => req<Msg>('/server-config/test-mail', json('POST')),
+    testAi: () => req<Msg>('/server-config/test-ai', json('POST')),
+  },
 }
+
+export type ServerConfigItem = { secret: boolean; value: string | null; env: boolean }
+export type ServerConfigData = { items: Record<string, ServerConfigItem>; mail_active: boolean }
 
 export function firstError(error: string | null, errors: Record<string, string[]> | null): string {
   if (errors) {

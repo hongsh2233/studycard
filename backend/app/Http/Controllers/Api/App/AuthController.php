@@ -31,7 +31,7 @@ class AuthController extends Controller
         $user = User::create([
             'name' => $data['nickname'], 'nickname' => $data['nickname'], 'email' => strtolower($data['email']),
             'password' => $data['password'], 'role' => 'member', 'status' => 'active', 'provider' => 'email',
-            'terms_version' => config('studycard.terms_version'), 'terms_agreed_at' => now(), 'last_login_at' => now(),
+            'terms_version' => \App\Support\ServerConfig::get('terms_version'), 'terms_agreed_at' => now(), 'last_login_at' => now(),
         ]);
         $user->preference()->create(['daily_goal' => (int) Setting::read('default_daily_goal')]);
 
