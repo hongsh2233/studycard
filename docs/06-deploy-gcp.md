@@ -51,7 +51,7 @@ Host github.com
   User git
 EOF
 chmod 600 ~/.ssh/config
-git clone git@github.com:hongsh2233/studycard.git ~/studycard   # [확인 필요] 저장소 주소
+git clone git@github.com:hongsh2233/studycard.git ~/studycard
 cd ~/studycard && git checkout main
 ```
 
