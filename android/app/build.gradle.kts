@@ -5,10 +5,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// 서버 주소 — 운영 도메인이 정해지면 release 값만 바꾼다. 개발용(debug)은 로그인 화면에서도 바꿀 수 있다.
-// 디버그 앱이 볼 서버 — 기본은 에뮬레이터용 PC 서버, 실기기 시연은 -PDEBUG_API_BASE_URL=https://studycard.exawave.co.kr/api/v1/
+// 서버 주소 — 운영 도메인 www.megaversity.net(2026-11-29 확정, docs/02-decisions.md). 개발용(debug)은 로그인 화면에서도 바꿀 수 있다.
+// 디버그 앱이 볼 서버 — 기본은 에뮬레이터용 PC 서버, 실기기 시연은 -PDEBUG_API_BASE_URL=https://www.megaversity.net/api/v1/
 val debugApiBase = (project.findProperty("DEBUG_API_BASE_URL") as String?) ?: "http://10.0.2.2:8000/api/v1/"
-val releaseApiBase = (project.findProperty("API_BASE_URL") as String?) ?: "https://studycard.exawave.co.kr/api/v1/"
+val releaseApiBase = (project.findProperty("API_BASE_URL") as String?) ?: "https://www.megaversity.net/api/v1/"
 
 android {
     namespace = "com.megaversity.wordcard"

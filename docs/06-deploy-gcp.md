@@ -1,4 +1,4 @@
-# GCP 배포 순서 (2026-11-25 배포용)
+# GCP 배포 순서 — 운영 도메인 `www.megaversity.net`
 
 교회(ncpcog) `plan/gcp-vps-setup-guide_20260705_v1.0.md`와 같은 방식입니다. studycard에 맞게 순서대로 정리했습니다.
 ☐를 하나씩 체크하면서 진행하세요. **[확인 필요]**는 제가 확인하지 못한 부분입니다.
@@ -61,10 +61,10 @@ cp .env.production.example .env
 cp backend/.env.production.example backend/.env
 ```
 - ☐ 루트 `.env`
-  - `SITE_DOMAIN=studycard.exawave.co.kr`
+  - `SITE_DOMAIN=www.megaversity.net`
   - `DB_PASSWORD=`(길고 강한 값)
 - ☐ `backend/.env`
-  - `APP_URL=https://studycard.exawave.co.kr`
+  - `APP_URL=https://www.megaversity.net`
   - `DB_PASSWORD=`(위와 **같은 값**)
   - `APP_KEY=`: 기존 서버 값이 있으면 그 값, 없으면 3-3에서 만듭니다.
 - 여기에 OpenAI 키·메일 계정은 **넣지 않습니다.** 6장에서 관리자 화면에 넣습니다.
@@ -101,13 +101,15 @@ docker run --rm -v studycard_backend_storage:/data -v $PWD:/in alpine tar xzf /i
 
 ## 5. 도메인 연결 + 실행
 
-- ☐ Cloudflare DNS에서 `studycard` A 레코드를 **새 고정 IP**로 바꿉니다.
+- ☐ `megaversity.net`의 DNS 관리 화면에서 **`www` A 레코드**를 새 고정 IP로 지정합니다. **[확인 필요]** DNS를 Cloudflare에서 관리하는지 다른 곳에서 관리하는지 저는 모릅니다. 아래 7장은 Cloudflare 기준입니다.
+  - `www`에 이미 다른 사이트(예: 회사 홈페이지)가 연결돼 있다면 바꾸는 순간 그 사이트가 내려갑니다. 먼저 확인하세요.
+  - 맨 주소 `megaversity.net`(www 없이)은 이번 설정에 들어 있지 않습니다. 그 주소로 들어오는 사람을 www로 보내려면 따로 말씀해 주세요.
   - 처음에는 **프록시를 끕니다(회색 구름)**. Caddy가 HTTPS 인증서를 받는 동안 Cloudflare가 가로막지 않게 하기 위해서입니다.
 ```bash
 docker compose -f docker-compose.prod.yml up -d
 docker compose -f docker-compose.prod.yml exec -T backend php artisan migrate --force
 docker compose -f docker-compose.prod.yml logs caddy --tail 50     # certificate obtained 확인
-curl -s https://studycard.exawave.co.kr/api/health                 # {"status":"ok"...}
+curl -s https://www.megaversity.net/api/health                     # {"status":"ok"...}
 ```
 - ☐ 새 DB라면(4장을 안 했다면) 최고관리자를 만듭니다. 비밀번호는 입력하라고 나옵니다.
 ```bash
@@ -116,7 +118,7 @@ docker compose -f docker-compose.prod.yml exec backend php artisan admin:create 
 docker compose -f docker-compose.prod.yml exec backend php artisan db:seed --class=SampleWordsSeeder --force
 ```
 
-## 6. 관리자 화면에서 입력 (https://studycard.exawave.co.kr/admin)
+## 6. 관리자 화면에서 입력 (https://www.megaversity.net/admin)
 
 - ☐ 로그인 → **서버 연동 설정**
   - OpenAI API 키 → 저장 → **AI 키 확인**
@@ -125,14 +127,15 @@ docker compose -f docker-compose.prod.yml exec backend php artisan db:seed --cla
   - 약관 버전: 비워 두면 기본값(2026-11-11)을 씁니다.
 - ☐ **GPT·제미나이 연결**: 새 DB라면 연결 주소를 새로 만들고, ChatGPT·제미나이에 다시 넣습니다. 4장으로 옮겼으면 기존 주소를 그대로 씁니다.
 - ☐ 단어 목록·로그인·공지 등 주요 화면을 한 번씩 눌러 봅니다.
-- ☐ 실기기 앱으로 로그인하고 학습해 봅니다. 앱에 들어 있는 서버 주소가 `studycard.exawave.co.kr`이라 도메인이 같으면 앱을 다시 빌드할 필요가 없습니다.
+- ☐ **앱은 다시 빌드해야 합니다.** 예전 시연 APK는 `studycard.exawave.co.kr`을 보고 있습니다. 저장소의 앱(release)은 이제 `https://www.megaversity.net/api/v1/`을 봅니다(`android/app/build.gradle.kts`). 새로 빌드한 앱으로 로그인과 학습을 해 봅니다.
+- ☐ ChatGPT·제미나이에 넣어 둔 연결 주소도 `https://www.megaversity.net/api/mcp/…`로 바꿔 넣습니다. 도메인이 바뀌어서 예전 주소로는 접속되지 않습니다.
 
 ## 7. Cloudflare 마무리
 
 - ☐ A 레코드 **프록시 켜기(주황 구름)**
 - ☐ SSL/TLS 모드를 **Full (strict)**로 설정합니다. Caddy가 정식 인증서를 갖고 있으므로 가능합니다.
 - ☐ 보안 → Rate limiting 규칙을 추가합니다. 대상은 `/api/v1/auth/*`, `/api/admin/auth/*`입니다.
-- ☐ 다시 `https://studycard.exawave.co.kr/admin` 접속을 확인합니다.
+- ☐ 다시 `https://www.megaversity.net/admin` 접속을 확인합니다.
 
 ## 8. 자동 배포 연결 (GitHub Actions)
 
@@ -151,7 +154,7 @@ cat ~/.ssh/github_deploy_key                             # 개인키(Secrets용)
 | `VPS_USERNAME` | `whoami` 결과 |
 | `VPS_SSH_KEY` | 개인키 전체 |
 | `VPS_DEPLOY_PATH` | `/home/사용자이름/studycard` |
-| `SITE_DOMAIN` | `studycard.exawave.co.kr` |
+| `SITE_DOMAIN` | `www.megaversity.net` |
 
 - ☐ Actions → **Deploy to VPS** → Run workflow를 한 번 실행하고, 헬스체크 통과를 확인합니다.
 - ☐ 확인이 끝나면 기존 서버를 정리합니다. 그 전에 백업(4장 파일)을 보관했는지 확인하세요.
@@ -167,3 +170,4 @@ cat ~/.ssh/github_deploy_key                             # 개인키(Secrets용)
 | 개인정보처리방침·계정 삭제 안내 웹페이지 없음 | 플레이 등록 필수 | 의논 필요 |
 | 푸시(FCM) 미설정 | 관리자에서 보내도 도착하지 않음 | Firebase 프로젝트 필요 |
 | 잠금화면 실기기 미확인 | 출시 전 꼭 확인 | 실기기 테스트 필요 |
+| `www.megaversity.net` 전체가 검색 제외(`Caddyfile`의 `X-Robots-Tag noindex`), 첫 화면은 관리자 로그인 | 회사 대표 주소처럼 쓰려면 맞지 않음. 개인정보처리방침 페이지를 만들 때도 다시 볼 부분 | 의논 필요 |

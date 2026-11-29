@@ -22,11 +22,12 @@
 - (2026-11-12) **회사 로고: 메가버시티(MEGAVERSITY)** — 관리자 로그인·사이드바에 표시. 파일 `frontend/public/brand/megaversity-logo.png`.
 - (2026-11-12) **사용자 앱: 전부 Kotlin 네이티브**(Jetpack Compose, `android/`). 패키지 ID `com.megaversity.wordcard`, 앱 이름 「영단어 스터디 카드」. 잠금화면 카드(화면 꺼질 때 미리 띄움 · 알아요/몰라요 → 복습 일정)를 처음부터 포함. 사용자 웹(Next.js)은 만들지 않음.
 - (2026-11-12) **상황별 노출**(시간대·날씨·계절·주말/공휴일·명절) — 관리자가 단어에 상황 꼬리표를 붙이면 그 상황에 잠금화면·오늘학습 홈에서 더 자주. 날씨는 회원이 고른 지역(Open-Meteo, 키·위치 권한 없음), 음력 명절은 ICU 계산. 샘플 단어 70개(`php artisan db:seed --class=SampleWordsSeeder`, 태그 "샘플").
+- (2026-11-29 대표님 지시) **운영 도메인: `https://www.megaversity.net`** — 서버 `SITE_DOMAIN=www.megaversity.net`, `APP_URL=https://www.megaversity.net`, 앱(release) 서버 주소 `https://www.megaversity.net/api/v1/`. 예전 시연 주소 `studycard.exawave.co.kr`은 이전이 끝나면 쓰지 않음. 서버는 GCP(`docs/06-deploy-gcp.md`).
 - (2026-11-12, **잠정 — 시연 후 고객이 최종 결정**) **발음 음성: 휴대폰 내장 음성(TTS)이 기본** — 비용 0원, 인터넷 없이 동작. 고객이 서비스 설정에서 "녹음 파일 우선"·"녹음 파일만"으로 바꿀 수 있음(클라우드 TTS로 만든 파일이나 성우 녹음을 올릴 때). "발음 파일 누락" 경고는 파일 방식일 때만.
 
 ## 아직 열린 것
 
-- VPS 생성·도메인 — 대표님 준비 대기(작업게시판 「[서버셋팅 요청] studycard 백오피스 서버 준비」).
+- ~~VPS 생성·도메인~~ → (2026-11-29) 도메인 `www.megaversity.net` 확정, GCP 서버로 배포. 맨 주소 `megaversity.net`(www 없이)을 어디로 보낼지는 미정.
 - 앱: release 서명 키 · Firebase 프로젝트(FCM 푸시) · 플레이 스토어 계정. 잠금화면 실기기 확인(`docs/04-lockscreen-poc.md`).
 - 발음 음성 방식(휴대폰 음성 / 녹음 파일) — 시연 후 고객 결정. 파일로 가면 공급사(구글·Azure TTS 또는 성우) 선택 필요.
 - `studycard` 이름의 기존 앱·도메인·상표 겹침 확인.

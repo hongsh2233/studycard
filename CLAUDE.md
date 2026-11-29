@@ -68,7 +68,8 @@
 - **확정(2026-11-10)**: 서버 Laravel 13 + Sanctum(교회와 같은 `admin_token` HttpOnly 쿠키 인증, 등급·메뉴 권한) · 관리자 Next.js 14.
   DB는 MySQL/PostgreSQL/SQLite 어느 것이든(DB 전용 기능 안 씀).
 - **확정(2026-11-12)**: 사용자 앱은 **전부 Kotlin 네이티브(Jetpack Compose)** — `android/`, 패키지 `com.megaversity.wordcard`(변경 불가). 잠금화면 카드 포함, 안드로이드 전용(iOS는 2차 위젯).
-- **미정**: 호스팅 도메인 · FCM(Firebase 프로젝트) · release 서명 키 · AdMob(앱 안 화면에만).
+- **확정(2026-11-29)**: 운영 도메인 `https://www.megaversity.net`(GCP 서버, `docs/06-deploy-gcp.md`).
+- **미정**: FCM(Firebase 프로젝트) · release 서명 키 · AdMob(앱 안 화면에만).
 
 ## 규칙
 
