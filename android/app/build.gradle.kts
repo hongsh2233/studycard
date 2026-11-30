@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -9,6 +11,13 @@ plugins {
 // 디버그 앱이 볼 서버 — 기본은 에뮬레이터용 PC 서버, 실기기 시연은 -PDEBUG_API_BASE_URL=https://www.megaversity.net/api/v1/
 val debugApiBase = (project.findProperty("DEBUG_API_BASE_URL") as String?) ?: "http://10.0.2.2:8000/api/v1/"
 val releaseApiBase = (project.findProperty("API_BASE_URL") as String?) ?: "https://www.megaversity.net/api/v1/"
+
+// 플레이 업로드 키(회의 11-30 §2) — android/keystore.properties(커밋 제외)가 있을 때만 release에 서명한다.
+// 키 파일은 저장소 밖에 두고 storeFile에 절대 경로를 적는다. 없으면 서명 없는 release가 만들어진다.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
 
 android {
     namespace = "com.megaversity.wordcard"
@@ -24,6 +33,17 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (keystoreProps.getProperty("storeFile") != null) {
+            create("upload") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // 에뮬레이터에서 PC의 라라벨(포트 8000)
@@ -33,6 +53,7 @@ android {
         }
         release {
             buildConfigField("String", "API_BASE_URL", "\"$releaseApiBase\"")
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
             manifestPlaceholders["cleartext"] = "false"
             isMinifyEnabled = true
             isShrinkResources = true

@@ -5,4 +5,6 @@ local.properties
 *.iml
 .kotlin/
 release-key.jks
+*.jks
+*.keystore
 keystore.properties
