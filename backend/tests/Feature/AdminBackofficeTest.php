@@ -324,7 +324,14 @@ class AdminBackofficeTest extends TestCase
 
         $this->postJson('/api/mcp/wrong', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize'])->assertNotFound();
         $rpc('initialize', ['protocolVersion' => '2025-06-18'])->assertJsonPath('result.serverInfo.name', 'studycard');
-        $this->assertContains('create_word_draft', collect($rpc('tools/list')->json('result.tools'))->pluck('name'));
+        $tools = collect($rpc('tools/list')->json('result.tools'))->keyBy('name');
+        $this->assertContains('create_word_draft', $tools->keys());
+        // ChatGPT가 조회를 쓰기로 오인하지 않게 — 등록만 쓰기, 나머지는 읽기 전용, 삭제 도구 없음
+        $this->assertFalse($tools['create_word_draft']['annotations']['readOnlyHint']);
+        $this->assertFalse($tools['create_word_draft']['annotations']['destructiveHint']);
+        foreach (['search_words', 'get_word', 'list_categories', 'list_review_queue', 'get_stats'] as $n) {
+            $this->assertTrue($tools[$n]['annotations']['readOnlyHint'], $n);
+        }
 
         $args = ['word' => 'abandon', 'part_of_speech' => 'verb', 'meaning_ko' => '버리다', 'definition_en' => 'to leave something completely',
             'example_en' => 'He had to abandon the car.', 'example_ko' => '그는 차를 버려야 했다.', 'level' => 'A2', 'category' => '생활'];

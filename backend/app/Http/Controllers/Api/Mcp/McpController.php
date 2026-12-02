@@ -68,7 +68,19 @@ class McpController extends Controller
     {
         $str = fn (string $d) => ['type' => 'string', 'description' => $d];
 
-        return [
+        // ChatGPT 등은 annotations가 없는 도구를 모두 쓰기로 보고 확인·차단한다(12-02) — 조회는 읽기 전용,
+        // 등록은 삭제·외부 영향 없음으로 표시. create_word_draft만 쓰기(항상 검수대기).
+        $readOnly = ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false];
+        $annotations = [
+            'search_words' => ['title' => '단어 검색'] + $readOnly,
+            'get_word' => ['title' => '단어 보기'] + $readOnly,
+            'list_categories' => ['title' => '카테고리 목록'] + $readOnly,
+            'create_word_draft' => ['title' => '단어 초안 등록(검수대기)', 'readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
+            'list_review_queue' => ['title' => '검수대기 목록'] + $readOnly,
+            'get_stats' => ['title' => '학습 통계'] + $readOnly,
+        ];
+
+        return array_map(fn (array $t) => $t + ['title' => $annotations[$t['name']]['title'], 'annotations' => $annotations[$t['name']]], [
             ['name' => 'search_words', 'description' => '영단어 검색(단어나 한국어 뜻). 등록 전 중복 확인용.', 'inputSchema' => ['type' => 'object', 'properties' => [
                 'q' => $str('검색어'), 'status' => $str('draft / review / published / hidden / failed'),
                 'limit' => ['type' => 'integer', 'description' => '최대 50'],
@@ -83,7 +95,7 @@ class McpController extends Controller
             ], 'required' => ['word', 'part_of_speech', 'meaning_ko', 'definition_en', 'example_en', 'example_ko', 'level']]],
             ['name' => 'list_review_queue', 'description' => '검수대기 단어 목록.', 'inputSchema' => ['type' => 'object', 'properties' => ['limit' => ['type' => 'integer']]]],
             ['name' => 'get_stats', 'description' => '학습 통계 — 관리 KPI, 많이 본 단어·예문, 오답률 높은 단어, 활동 많은 회원(닉네임).', 'inputSchema' => ['type' => 'object', 'properties' => ['days' => ['type' => 'integer', 'description' => '기간(일), 기본 30']]]],
-        ];
+        ]);
     }
 
     private function call(string $name, array $args): array
