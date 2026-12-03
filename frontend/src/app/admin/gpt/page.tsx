@@ -126,19 +126,17 @@ export default function GptConnectPage() {
 
       <section className={s.card}>
         <h2 style={{ fontSize: '1.0625rem', margin: '0 0 12px' }}>2단계 · ChatGPT에 연결</h2>
-        <p className={s.muted} style={{ marginBottom: 8 }}>ChatGPT의 &lsquo;개발자 모드&rsquo;로 연결합니다. 메뉴 이름은 ChatGPT 업데이트에 따라 조금 다를 수 있습니다.</p>
+        <p className={s.muted} style={{ marginBottom: 8 }}>ChatGPT의 <b>플러그인</b> 메뉴에서 연결합니다. 메뉴 이름은 ChatGPT 업데이트에 따라 조금 다를 수 있습니다.</p>
         <p className={s.muted} style={{ marginBottom: 12 }}>
           <b>요금제 주의</b>: OpenAI 공식 안내상 단어 등록(쓰기)까지 지원하는 요금제는 <b>Business·Enterprise·Edu</b>입니다.
           Plus·Pro는 연결은 되지만 등록이 막힐 수 있습니다. 막히면 아래 3단계(제미나이)나 단어 관리의 <b>AI 생성</b>·<b>CSV 가져오기</b>를 쓰세요.
-          Business 워크스페이스에서는 메뉴가 <b>플러그인 → ＋ → 사용자 지정 MCP 서버 추가</b>로 보일 수 있습니다.
         </p>
         <ol style={{ paddingLeft: 20, margin: 0 }}>
-          <li style={step}>chatgpt.com 왼쪽 아래 내 이름 → <b>설정</b></li>
-          <li style={step}><b>앱 및 커넥터</b>(Apps &amp; Connectors) → 맨 아래 <b>고급 설정</b> → <b>개발자 모드</b> 켜기</li>
-          <li style={step}>다시 <b>앱 및 커넥터</b> 화면에서 <b>만들기</b>(Create) 누르기</li>
-          <li style={step}>이름: <b>영단어 스터디 카드</b> · MCP 서버 URL: 1단계 주소 붙여 넣기 · 인증: <b>인증 없음</b>(No authentication)</li>
-          <li style={step}>&lsquo;이 애플리케이션을 신뢰합니다&rsquo; 체크 → <b>만들기</b></li>
-          <li style={step}>새 채팅에서 입력창 왼쪽 <b>+</b> → <b>개발자 모드</b> → <b>영단어 스터디 카드</b> 선택 후 대화</li>
+          <li style={step}>chatgpt.com 왼쪽 메뉴 → <b>플러그인</b>(Plugins)</li>
+          <li style={step}><b>＋</b> → <b>사용자 지정 MCP 서버 추가</b>(Add custom MCP server)</li>
+          <li style={step}>이름: <b>영단어 스터디 카드</b> · 서버 URL: 1단계 주소 붙여 넣기 · 인증: <b>인증 없음</b>(No authentication)</li>
+          <li style={step}>안내를 확인하고 <b>추가</b></li>
+          <li style={step}>새 채팅에서 <b>영단어 스터디 카드</b> 플러그인을 고른 뒤 대화</li>
         </ol>
         <p className={s.muted} style={{ marginTop: 8, marginBottom: 0 }}>예) &ldquo;음식 카테고리에 A2 수준 단어 10개 초안 등록해 줘. 이미 있는 단어는 빼고.&rdquo;</p>
       </section>
