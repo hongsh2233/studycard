@@ -132,11 +132,14 @@ export default function GptConnectPage() {
           Plus·Pro는 연결은 되지만 등록이 막힐 수 있습니다. 막히면 아래 3단계(제미나이)나 단어 관리의 <b>AI 생성</b>·<b>CSV 가져오기</b>를 쓰세요.
         </p>
         <ol style={{ paddingLeft: 20, margin: 0 }}>
-          <li style={step}>chatgpt.com 왼쪽 메뉴 → <b>플러그인</b>(Plugins)</li>
-          <li style={step}><b>＋</b> → <b>사용자 지정 MCP 서버 추가</b>(Add custom MCP server)</li>
-          <li style={step}>이름: <b>영단어 스터디 카드</b> · 서버 URL: 1단계 주소 붙여 넣기 · 인증: <b>인증 없음</b>(No authentication)</li>
-          <li style={step}>안내를 확인하고 <b>추가</b></li>
-          <li style={step}>새 채팅에서 <b>영단어 스터디 카드</b> 플러그인을 고른 뒤 대화</li>
+          <li style={step}>ChatGPT 왼쪽 메뉴 → <b>플러그인</b> → 위쪽 탭에서 <b>MCP</b></li>
+          <li style={step}><b>＋</b>를 눌러 <b>맞춤형 MCP에 연결</b> 화면 열기</li>
+          <li style={step}><b>이름</b>: 영단어 스터디 카드</li>
+          <li style={step}><b>유형</b>: <b>스트리밍 가능한 HTTP</b></li>
+          <li style={step}><b>URL</b>: 1단계 주소 붙여 넣기</li>
+          <li style={step}><b>기본 token 환경 변수 · 헤더 · 환경 변수의 헤더</b>: 모두 <b>비워 둠</b>(주소 안에 열쇠가 들어 있음)</li>
+          <li style={step}>오른쪽 아래 <b>저장</b></li>
+          <li style={step}>새 채팅에서 <b>영단어 스터디 카드</b>를 고른 뒤 대화</li>
         </ol>
         <p className={s.muted} style={{ marginTop: 8, marginBottom: 0 }}>예) &ldquo;음식 카테고리에 A2 수준 단어 10개 초안 등록해 줘. 이미 있는 단어는 빼고.&rdquo;</p>
       </section>
